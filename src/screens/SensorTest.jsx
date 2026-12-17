@@ -74,7 +74,7 @@ export default function SensorTest({ go }) {
             {r.stats && <p className="fine">{r.stats.readings} readings, {r.stats.rate} per second, longest gap {r.stats.maxGapMs} ms</p>}
             {!ok && <p className="notice rose">Rejected: {r.result.reason}</p>}
             {ok && r.kind === 'walk' && <>
-              <p><b>{r.result.steps}</b> steps detected in the middle {r.result.durationSec} s (the first and last 2 seconds are skipped) · {r.result.cadence} steps/min · step evenness {r.result.stepRegularity}</p>
+              <p><b>{r.result.steps}</b> steps detected in the middle {r.result.durationSec} s (the first and last 2 seconds are skipped).<br />{r.result.cadence} steps/min, step evenness {r.result.stepRegularity}</p>
               {i === 0 && <label className="fine">Steps you counted over the whole {WALK_S} s: <input type="number" inputMode="numeric" value={counted} onChange={(e) => setCounted(e.target.value)} style={{ width: 80 }} /></label>}
               {diff != null && <p className="fine">Detected vs counted: {diff > 0 ? '+' : ''}{diff}%. Expect about 13% fewer detected, because 4 of the 30 seconds are skipped.</p>}
             </>}
