@@ -129,7 +129,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 
 /* Bottom tab bar (phones) */
 .tabbar { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 20; background: var(--night); border-radius: 22px; box-shadow: var(--lift); display: none; }
-.tabbar-inner { display: grid; grid-template-columns: repeat(5, 1fr); }
+.tabbar-inner { display: grid; grid-template-columns: repeat(4, 1fr); }
 .tabbar button { background: none; border: 0; padding: 9px 4px 7px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--night-ink-2); font-size: 0.74rem; font-weight: 600; cursor: pointer; min-height: 60px; }
 .tabbar button[aria-current="page"] { color: var(--rose); }
 .tabbar button.cta span.ic { background: var(--rose); color: #fff; border-radius: 8px; padding: 5px 14px; }
@@ -1380,7 +1380,7 @@ main.page { padding-bottom: 0 !important; }
 .crings-key b { display: block; font-size: .95rem; font-weight: 600; }
 .crings-key small { display: block; color: var(--ink-2); font-size: .76rem; line-height: 1.3; }
 .crings-key span { font-size: .8rem; font-weight: 600; color: var(--ink); white-space: nowrap; }
-.rp-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+@media (min-width: 861px) { .rp-hero { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); } }
 @media (max-width: 460px) { .crings { grid-template-columns: 1fr; justify-items: center; } }
 
 /* Check-in questions: one vertical form */
@@ -1428,3 +1428,42 @@ details.tw-more > .card { margin-bottom: 0; }
 .land-why h2 b { color: var(--rose); font-weight: 700; }
 .land-why p { color: var(--ink-2); }
 .land-why a { color: inherit; }
+
+/* The meadow sways; keep it from making the page scroll sideways */
+html, body { overflow-x: clip; }
+
+/* Quick log and infusion schedule (new UI: tokens only, no eyebrows) */
+.qlog { margin-top: 24px; padding: 20px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.qlog h2 { margin: 0 0 4px; font-size: 1.2rem; }
+.qlog-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.qlog-buttons .btn { min-height: 52px; }
+.qlog-note { display: grid; gap: 10px; margin-top: 14px; }
+.qlog-list, .sched-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.qlog-list li, .sched-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.rp-logged { margin: 0 0 14px; }
+.rp-logged p { margin: 0 0 4px; }
+.rp-logged ul { margin: 0; padding-left: 20px; }
+.sched-repeat { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.sched-repeat .field { min-width: 120px; }
+.qlog button:focus-visible, .sched button:focus-visible, .sched input:focus-visible, .sched select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; transition: none; }
+.fl-items > li.unanswered { background: var(--rose-wash); border-radius: var(--r-md); padding-left: 10px; padding-right: 10px; }
+.tw-eva { margin: 18px 0; padding: 18px 20px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.tw-eva h2 { margin: 0 0 10px; font-size: 1.15rem; }
+.tw-eva-nums { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 0 0 10px; }
+.tw-eva-nums dt { color: var(--ink-2); font-size: .9rem; }
+.tw-eva-nums dd { margin: 2px 0 0; font-size: 2rem; font-weight: 700; color: var(--navy); }
+.tw-eva-nums small { display: block; font-size: .85rem; font-weight: 400; color: var(--ink-2); }
+.tw-eva-line, .rp-eva { margin: 0 0 6px; }
+.tw-eva-line.worse, .rp-eva.worse { color: var(--red); }
+
+/* "Larger text and buttons" setting (Account). For numb fingertips and tired eyes. */
+html[data-big] { font-size: 112.5%; }
+html[data-big] body { font-size: 20px; }
+html[data-big] .btn { min-height: 60px; font-size: 1.08rem; }
+html[data-big] .btn.small { min-height: 48px; }
+html[data-big] .nrs-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+html[data-big] .nrs-row button { min-height: 60px; font-size: 1.2rem; border-bottom: 1px solid var(--line); }
+html[data-big] .nrs-bands { display: none; }
+html[data-big] .opts button { min-height: 60px; }
+html[data-big] .tabbar button { font-size: 0.86rem; min-height: 68px; }
+/* The tapping-test circles keep one size in every setting, so tapping results stay comparable between check-ins. */

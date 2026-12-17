@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './components/Icon.jsx';
 import { Wordmark } from './components/Logo.jsx';
-import { useStore, HOSTED_PREVIEW } from './store.jsx';
+import { useStore, HOSTED_PREVIEW, CLOUD_ENABLED } from './store.jsx';
 import Landing from './screens/Landing.jsx';
 import Auth from './screens/Auth.jsx';
 import Home from './screens/Home.jsx';
@@ -11,9 +11,10 @@ import ScansScreen from './screens/ScansScreen.jsx';
 import Report from './screens/Report.jsx';
 import Account from './screens/Account.jsx';
 import SensorTest from './screens/SensorTest.jsx';
+import Schedule from './screens/Schedule.jsx';
 
 const PUBLIC = ['welcome', 'signin', 'signup', 'sensortest'];
-const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest'];
+const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest', 'schedule'];
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'checkin', label: 'Check in', icon: 'plus', cta: true },
@@ -46,8 +47,8 @@ export default function App() {
             <button type="button" className="brand account" onClick={() => go('account')} aria-label="Your account"><span className="avatar">{user.name[0]?.toUpperCase()}</span></button>
           </> : (
             <div className="account">
-              {v !== 'signin' && <button type="button" className="btn ghost small" onClick={() => go('signin')}>Sign in</button>}
-              {v !== 'signup' && <button type="button" className="btn primary small" onClick={() => go('signup')}>Create account</button>}
+              {CLOUD_ENABLED && v !== 'signin' && <button type="button" className="btn ghost small" onClick={() => go('signin')}>Sign in</button>}
+              {v !== 'signup' && <button type="button" className="btn primary small" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create account' : 'Get started'}</button>}
             </div>
           )}
         </div>
@@ -66,6 +67,7 @@ export default function App() {
         {v === 'report' && <Report go={go} />}
         {v === 'account' && <Account go={go} />}
         {v === 'sensortest' && <SensorTest go={go} />}
+        {v === 'schedule' && <Schedule go={go} />}
       </main>
 
       {v !== 'welcome' && <div className="app-meadow" aria-hidden="true" />}
