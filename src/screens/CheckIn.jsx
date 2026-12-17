@@ -46,7 +46,7 @@ function Choice({ pressed, onClick, children }) {
 function Ring({ remaining, progress }) {
   const C = 326.7;
   return (
-    <div className="ring" aria-live="polite"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" className="bg" /><circle cx="60" cy="60" r="52" className="fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - progress) }} /></svg><span className="t">{remaining}</span></div>
+    <div className="ring" aria-live="polite"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" className="bg" /><circle cx="60" cy="60" r="52" className="fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - progress) }} /></svg><span className="t">{remaining}</span></div>
   );
 }
 
@@ -222,8 +222,8 @@ export default function CheckIn({ go }) {
           }}>
             <header className="fl-head">
               <div>
+                <p className="mono form-k">Step 1 of 5 · symptom questionnaire</p>
                 <h1>How have you been this past week?</h1>
-                <p className="mono form-k">Step 1 of 5, symptom questions</p>
               </div>
               <dl className="form-meta">
                 <div><dt>Cycle</dt><dd><input id="ci-cycle" type="number" min="1" max="60" inputMode="numeric" value={d.cycle} onChange={(e) => set({ cycle: Math.max(1, parseInt(e.target.value || '1', 10)) })} /></dd></div>
@@ -251,8 +251,8 @@ export default function CheckIn({ go }) {
       {step === 2 && (
         <section className="test-ed">
           <div className="test-info">
+          <p className="mono test-k">Test 1 of 3 · Walking · 30 s</p>
           <h1>Walk for 30 seconds</h1>
-          <p className="mono test-k">Test 1 of 3, walking</p>
           <PreviewNote />
           <Instructions items={[
             ['walk', 'navy', 'Find a hallway or room where you can walk safely. Use your cane or walker if you normally do.'],
@@ -279,8 +279,8 @@ export default function CheckIn({ go }) {
       {step === 3 && (
         <section className="test-ed">
           <div className="test-info">
+          <p className="mono test-k">Test 2 of 3 · Balance · 20 s</p>
           <h1>Stand still for 20 seconds</h1>
-          <p className="mono test-k">Test 2 of 3, balance</p>
           <PreviewNote />
           <Instructions items={[
             ['shield', 'red', 'Stand right next to a wall, counter, or sturdy chair you can grab.'],
@@ -306,8 +306,8 @@ export default function CheckIn({ go }) {
 
       {step === 4 && (
         <section className="test-ed tap-ed">
+          <p className="mono test-k">Test 3 of 3 · Hands · 10 s each</p>
           <h1>Tap test for your hands</h1>
-          <p className="mono test-k">Test 3 of 3, hands, 10 seconds each</p>
           <p className="lede">Use your <strong>{tapUi.hand}</strong> index finger. Tap the two circles back and forth, one then the other, as fast as you comfortably can. The 10 seconds start with your first tap.</p>
           <div className="card tap-area">
             <button type="button" className={`tap-target${tapUi.target === 0 ? ' next' : ''}`} aria-label="Left circle" onPointerDown={(e) => { e.preventDefault(); onTap(0); }} />

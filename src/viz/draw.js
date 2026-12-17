@@ -276,13 +276,13 @@ function spotChart(svg, data, opts = {}) {
   const y = (v) => T + (1 - v / top) * (H - T - B);
   const colW = n === 1 ? 120 : (W - L - R - 36) / (n - 1);
   // selected column
-  if (opts.selected != null) el('rect', { x: x(opts.selected) - Math.min(48, colW / 2), y: T - 10, width: Math.min(96, colW), height: H - T - B + 20, rx: 14, fill: 'rgba(12,28,22,.05)', class: 'sel-col' }, svg);
+  if (opts.selected != null) el('rect', { x: x(opts.selected) - Math.min(48, colW / 2), y: T - 10, width: Math.min(96, colW), height: H - T - B + 20, rx: 14, fill: 'rgba(107,125,69,.10)', class: 'sel-col' }, svg);
   for (let v = 0; v <= top; v += step) {
     el('line', { x1: L, x2: W - R + (wide ? 10 : 0), y1: y(v), y2: y(v), stroke: line, 'stroke-width': 1 }, svg);
     txt(svg, L - 8, y(v) + 5, v, { 'text-anchor': 'end', fill: ink2, 'font-size': 13 });
   }
   txt(svg, L - 8, T - 8, 'mm', { 'text-anchor': 'end', fill: ink2, 'font-size': 12 });
-  const PAL = ['#9A3E67', '#2E6A8A', '#957256', '#6799B7', '#54655D', '#808D55'];
+  const PAL = ['#4A74A8', '#6B7D45', '#8FA8C8', '#A3AE7E', '#5D6B78', '#B39A6B'];
   const tc = (i) => PAL[i % PAL.length];
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
   const order = tracks.map((t, i) => i).sort((a, b) => (a === opts.focus) - (b === opts.focus));
