@@ -71,7 +71,6 @@ export default function Auth({ mode, go }) {
           <button type="button" className="btn block" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try a demo patient instead</button>
           {CLOUD_ENABLED && <button type="button" className="linkish" onClick={() => { setDeviceForm(!deviceForm); setErr(''); }}>{deviceForm ? 'Use an account instead' : 'Use the app without an account, on this device only'}</button>}
         </div>
-        {!CLOUD_ENABLED && <p className="fine" style={{ marginTop: 14 }}>Accounts with email and password turn on when the app is connected to Supabase (see README).</p>}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './components/Icon.jsx';
 import { Wordmark } from './components/Logo.jsx';
-import { useStore, HOSTED_PREVIEW } from './store.jsx';
+import { useStore, HOSTED_PREVIEW, CLOUD_ENABLED } from './store.jsx';
 import Landing from './screens/Landing.jsx';
 import Auth from './screens/Auth.jsx';
 import Home from './screens/Home.jsx';
@@ -46,8 +46,8 @@ export default function App() {
             <button type="button" className="brand account" onClick={() => go('account')} aria-label="Your account"><span className="avatar">{user.name[0]?.toUpperCase()}</span></button>
           </> : (
             <div className="account">
-              {v !== 'signin' && <button type="button" className="btn ghost small" onClick={() => go('signin')}>Sign in</button>}
-              {v !== 'signup' && <button type="button" className="btn primary small" onClick={() => go('signup')}>Create account</button>}
+              {CLOUD_ENABLED && v !== 'signin' && <button type="button" className="btn ghost small" onClick={() => go('signin')}>Sign in</button>}
+              {v !== 'signup' && <button type="button" className="btn primary small" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create account' : 'Get started'}</button>}
             </div>
           )}
         </div>

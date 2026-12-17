@@ -5,7 +5,7 @@ import Chip from '../components/Chip.jsx';
 import FeatureArt from '../components/FeatureArt.jsx';
 import { buildDemoCheckins } from '../core/demo.js';
 import FunctionTwin from '../core/twin.js';
-import { useStore } from '../store.jsx';
+import { useStore, CLOUD_ENABLED } from '../store.jsx';
 
 const FEATURES = [
   { art: 'twin', title: 'See what’s changing', text: 'Your walk, balance, tapping, and symptom ratings, combined into one score that starts at 100 at your first check-in. Compared only with you, never with other people.' },
@@ -40,7 +40,7 @@ export default function Landing({ go }) {
               <h1 id="sky-h">Two minutes on your phone before every infusion.</h1>
               <p className="sky-lede">Some chemo drugs slowly change how you walk, balance, and use your hands. Between visits those changes are easy to miss. A short check-in each cycle shows what’s shifting, so you have something concrete to bring to your oncologist.</p>
               <div className="actions">
-                <button type="button" className="btn sky-btn" onClick={() => go('signup')}>Create an account</button>
+                <button type="button" className="btn sky-btn" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create an account' : 'Get started'}</button>
                 <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>
               </div>
             </div>
@@ -112,7 +112,7 @@ export default function Landing({ go }) {
           <p className="mono sky-ml">Know what’s changing. Understand what it means.</p>
           <h2 id="end-h">Bring something concrete to your next appointment.</h2>
           <div className="actions">
-            <button type="button" className="btn sky-btn" onClick={() => go('signup')}>Create an account</button>
+            <button type="button" className="btn sky-btn" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create an account' : 'Get started'}</button>
             <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>
           </div>
         </div>
