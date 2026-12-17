@@ -28,8 +28,10 @@ for (const c of cases) {
   const dur = (samples[samples.length - 1].t) / 1000;
   const inWin = trueStepTimes.filter((t) => t >= 2 && t <= dur - 2).length;
   check(`${c.name}: step count`, Math.abs(r.steps - inWin) <= 2, `true ${inWin}, got ${r.steps}`);
-  if (c.o.cv >= 5) check(`${c.name}: high variability flagged`, r.stepTimeCV > 3.5, `CV ${r.stepTimeCV}%`);
-  if (c.o.cv <= 2 && !c.o.asymmetry) check(`${c.name}: low variability`, r.stepTimeCV < 3.5, `CV ${r.stepTimeCV}%`);
+  // stepTimeCV is stride-to-stride, so it is about step CV / sqrt(2) for independent step noise.
+  if (c.o.cv >= 5) check(`${c.name}: high variability flagged`, r.stepTimeCV > 2.5, `CV ${r.stepTimeCV}%`);
+  if (c.o.cv <= 2 && !c.o.asymmetry) check(`${c.name}: low variability`, r.stepTimeCV < 2.5, `CV ${r.stepTimeCV}%`);
+  if (c.o.asymmetry) check(`${c.name}: asymmetry does not inflate timing variation`, r.stepTimeCV < 2.5, `CV ${r.stepTimeCV}%`);
   if (c.o.asymmetry) check(`${c.name}: asymmetry flagged`, r.stepAsymmetry > 6, `asym ${r.stepAsymmetry}%`);
   if (c.o.pauses) check(`${c.name}: hesitations found`, r.hesitations >= 1, `hesitations ${r.hesitations}`);
 }
@@ -37,6 +39,18 @@ for (const c of cases) {
 // Failure modes
 const still = Array.from({ length: 2000 }, (_, i) => ({ t: i * 16, ax: 0.1, ay: 9.8, az: 0.2 }));
 check('phone lying still is rejected', !Gait.analyze(still).ok, Gait.analyze(still).reason);
+// Irregular shaking with no repeating stride (like a car or bus ride) is not a walk.
+{
+  let accepted = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    let st = seed; const r = () => { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+    let lv = 0; const shake = [];
+    for (let i = 0; i < 1800; i++) { lv = 0.9 * lv + (r() - 0.5) * 2.5; shake.push({ t: Math.round((i * 1000) / 60), ax: 0.3 + lv, ay: 9.7 + 0.5 * lv, az: 1 + (r() - 0.5) }); }
+    if (Gait.analyze(shake).ok) accepted++;
+  }
+  check('irregular shaking is not accepted as a walk', accepted === 0, `${accepted} of 20 accepted`);
+}
+check('walk results carry the method version', Gait.analyze(Gait.synthesizeWalk({ seed: 2 }).samples).version === 2);
 check('too-short recording rejected', !Gait.analyze(Gait.synthesizeWalk({ seconds: 8 }).samples).ok);
 
 // Balance
