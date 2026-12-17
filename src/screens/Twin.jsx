@@ -47,7 +47,7 @@ function ChangeList({ flags }) {
         if (!rs.length) return null;
         return (
           <section key={a} className="chg-group" aria-label={a}>
-            <h3>{a}<span>{rs.length} change{rs.length > 1 ? 's' : ''}</span></h3>
+            <div className="chg-top"><h3>{a}</h3><span className="fine">{rs.length} change{rs.length > 1 ? 's' : ''}</span></div>
             <ul>
               {rs.map((r) => (
                 <li key={r.id}>
@@ -154,14 +154,14 @@ export default function Twin({ go }) {
   return (
     <div className="wrap wide page-ed tw-page">
       <section className="tw-hero" aria-labelledby="twin-h">
-        <p className="mono tw-k">Function twin · cycle {cur.cycle} · {fmtDate(cur.date)}</p>
         <h1 id="twin-h">Your function twin</h1>
+        <p className="mono tw-k">Cycle {cur.cycle}, {fmtDate(cur.date)}</p>
         <div className="tw-score">
           <b>{Math.round(step.score)}</b>
-          <span>of 100<em>{i === 0 ? 'your starting point' : `likely ${Math.round(step.scoreLow)}–${Math.round(step.scoreHigh)}`}</em></span>
+          <span>of 100<em>{i === 0 ? 'your starting point' : `likely ${Math.round(step.scoreLow)} to ${Math.round(step.scoreHigh)}`}</em></span>
         </div>
         <p className="tw-sub">Each test on its own is noisy. Your twin combines them, trusts the reliable ones more, and gives one score. 100 is how you were at your first check-in.</p>
-        <p className="fine">{i === 0 ? baselineMessage : `Experimental model uncertainty range: ${Math.round(step.scoreLow)}–${Math.round(step.scoreHigh)} on ${fmtDate(cur.date)}.`} The estimate is unvalidated; its range is model uncertainty, not a clinical confidence interval or measured decline.</p>
+        <p className="fine">{i === 0 ? baselineMessage : `Experimental model uncertainty range: ${Math.round(step.scoreLow)} to ${Math.round(step.scoreHigh)} on ${fmtDate(cur.date)}.`} The estimate is unvalidated; its range is model uncertainty, not a clinical confidence interval or measured decline.</p>
       </section>
       {i > 0 && (() => {
         const eva = FunctionTwin.expectedVsActual(step);
