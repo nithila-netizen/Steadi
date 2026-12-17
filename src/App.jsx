@@ -11,9 +11,10 @@ import ScansScreen from './screens/ScansScreen.jsx';
 import Report from './screens/Report.jsx';
 import Account from './screens/Account.jsx';
 import SensorTest from './screens/SensorTest.jsx';
+import Schedule from './screens/Schedule.jsx';
 
 const PUBLIC = ['welcome', 'signin', 'signup', 'sensortest'];
-const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest'];
+const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest', 'schedule'];
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'checkin', label: 'Check in', icon: 'plus', cta: true },
@@ -66,6 +67,7 @@ export default function App() {
         {v === 'report' && <Report go={go} />}
         {v === 'account' && <Account go={go} />}
         {v === 'sensortest' && <SensorTest go={go} />}
+        {v === 'schedule' && <Schedule go={go} />}
       </main>
 
       {v !== 'welcome' && <div className="app-meadow" aria-hidden="true" />}

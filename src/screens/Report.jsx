@@ -1,3 +1,4 @@
+import { describeEvents, eventsSince, eventLabel } from '../core/schedule.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import FunctionTwin from '../core/twin.js';
@@ -335,7 +336,7 @@ function Explorer({ checkins, twin, tracks }) {
 }
 
 export default function Report({ go }) {
-  const { user, checkins: allCheckins, scans: allScans } = useStore();
+  const { user, checkins: allCheckins, scans: allScans, events: allEvents } = useStore();
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
@@ -389,6 +390,10 @@ export default function Report({ go }) {
   const changed = new Set(flags.map((f) => f.id));
   const questions = [...(out?.questions || []), ...scans.flatMap((s) => s.opinion?.questions || [])].filter((q, k, a) => a.indexOf(q) === k);
   const twoReads = groups.filter((g) => g.length > 1);
+  // Falls and other things logged between check-ins, within the selected range (through today for the full range).
+  const logged = eventsSince(allEvents, first.date)
+    .filter((e) => fullRange || e.date <= last.date).reverse();
+  const loggedLine = describeEvents(logged);
   const scoreInputNote = reportInputDescription(twinInputs, demoMode);
   const headline = `${demoMode ? 'Fictional demo' : 'Experimental'} function score ${r0(step.score)} out of 100; 100 is the first check-in, and lower scores indicate more model-estimated change. ${scoreInputNote}`;
   const summarySourceLabel = out?.source === 'gemma'
@@ -414,6 +419,7 @@ export default function Report({ go }) {
       const firstK = t.points.findIndex(Boolean);
       return `- ${t.location}: ${seen.join(' → ')}${firstK > 0 ? `, first seen ${fmtDate(tracks.dates[firstK])}` : ''}`;
     }), ''] : []),
+    ...(logged.length ? [loggedLine, ...logged.map((e) => `- ${fmtDate(e.date)}: ${eventLabel(e)}`), ''] : []),
     ...(questions.length ? ['Questions for the next visit', ...questions.map((q, k) => `${k + 1}. ${q}`), ''] : []),
     'Phone measurements are approximate and measure function, not nerves directly. Not a diagnosis.',
   ].join('\n');
@@ -439,6 +445,7 @@ export default function Report({ go }) {
               </span> : null}
               {!fullRange && <button type="button" className="linkish" onClick={() => setRange([0, allCheckins.length - 1])}>Show everything</button>}
             </div>
+            {logged.length > 0 && <div className="rp-logged"><p><b>{loggedLine}</b></p><ul>{logged.map((e) => <li key={e.id}>{fmtDate(e.date)}: {eventLabel(e)}</li>)}</ul></div>}
             <p className="fine">{headline} Model uncertainty range {r0(step.scoreLow)} to {r0(step.scoreHigh)}. Experimental, unvalidated estimate; not a diagnosis, clinical confidence interval, or measured physical decline.</p>
             <p className="rp-note">You don’t need to read this yourself. Copy it or show it at your next appointment.</p>
             <div className="sheet-actions no-print">

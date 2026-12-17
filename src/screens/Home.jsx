@@ -7,10 +7,12 @@ import Trends from '../core/trends.js';
 import Scans from '../core/scans.js';
 import { checkinsForTwin, hasExcludedPhysicalMeasurements } from '../core/checkinSource.js';
 import { useStore } from '../store.jsx';
-import { fmtDate, greeting, today } from '../lib/format.js';
+import { fmtDate, fmtLong, greeting, today } from '../lib/format.js';
+import { checkinStatus } from '../core/schedule.js';
+import QuickLog from '../components/QuickLog.jsx';
 
 export default function Home({ go }) {
-  const { user, checkins, scans } = useStore();
+  const { user, checkins, scans, schedule } = useStore();
   const twinInputs = useMemo(
     () => checkinsForTwin(checkins, user?.mode === 'demo'),
     [checkins, user?.mode],
@@ -21,6 +23,12 @@ export default function Home({ go }) {
   const flags = checkins.length > 1 ? Trends.compare(twinInputs[0], twinInputs[twinInputs.length - 1]) : [];
   const level = flags.length ? Trends.overall(flags) : null;
   const doneToday = last?.date === today() && !last.demo;
+  const demoMode = user?.mode === 'demo';
+  const sched = checkinStatus(schedule, demoMode ? checkins.map((c) => ({ ...c, demo: false })) : checkins, today());
+  const when = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+  const nextLine = sched.next
+    ? `Your next infusion is ${fmtLong(sched.next)}, ${when(sched.daysUntil)}.${sched.due ? ' Your check-in is due.' : sched.doneForNext ? ' You’ve already checked in for it.' : ''}`
+    : null;
   const groups = Scans.groupOpinions(scans);
   const opinionGroups = groups.filter((g) => g.length > 1).length;
 
@@ -34,10 +42,12 @@ export default function Home({ go }) {
         </div>
         <div className="ed-next">
           <p className="mono ed-kicker">{doneToday ? 'Today' : 'Before your next infusion'}</p>
+          {nextLine && <p className="ed-next-t">{nextLine}</p>}
           <p className="ed-next-t">{doneToday ? 'You’ve checked in today. Your twin and report are up to date.' : checkins.length ? 'A two-minute check-in: three questions, a short walk, standing still, and a tap test.' : 'Set your starting point with a first two-minute check-in.'}</p>
           <button type="button" className="btn primary" onClick={() => go(doneToday ? 'twin' : 'checkin')}>
             {doneToday ? 'See my twin' : checkins.length ? 'Start check-in' : 'Do your first check-in'} <Icon name="arrowRight" size={18} />
           </button>
+          <p className="fine"><button type="button" className="linkish" onClick={() => go('schedule')}>{schedule.length ? 'Edit infusion dates and reminders' : 'Add your infusion dates to get reminders'}</button></p>
         </div>
       </section>
 
@@ -70,6 +80,8 @@ export default function Home({ go }) {
           </aside>
         </section>
       )}
+
+      {checkins.length > 0 && <QuickLog sinceDate={last.date} />}
 
       <section className="home-more" aria-label="Also in Steadi">
         <button type="button" onClick={() => go('report')}><Icon name="report" size={20} /><span><b>Share with your care team</b><small>One page with what changed and your questions.</small></span><Icon name="arrowRight" size={18} /></button>
