@@ -111,4 +111,19 @@ check(
   checkinsForTwin(demoHistory)[0].gait === demoHistory[0].gait,
 );
 
+// Expected versus actual
+const eva0 = NT.expectedVsActual(NT.run(steady.slice(0, 3))[2]);
+check('expected vs actual: waits for enough history', NT.expectedVsActual(NT.run(steady.slice(0, 3))[1]) === null);
+const longSteady = [1, 2, 3, 4, 5].map((c) => mk(c, 0, walk({ cadence: 110, cv: 1.6, seed: c }), stand({ sway: 0.03, seed: c })));
+const evs = NT.expectedVsActual(NT.run(longSteady)[4]);
+check('expected vs actual: steady patient is in line', evs && evs.direction === 'in-line', JSON.stringify(evs));
+const longWorse = [1, 2, 3, 4].map((c) => mk(c, 0, walk({ cadence: 110, cv: 1.6, seed: c }), stand({ sway: 0.03, seed: c })))
+  .concat([mk(5, 8, walk({ cadence: 85, cv: 6, pauses: 2, seed: 5 }), stand({ sway: 0.12, wobbles: 3, seed: 5 }))]);
+const evw = NT.expectedVsActual(NT.run(longWorse)[4]);
+check('expected vs actual: sudden change reads as faster than own pattern', evw && evw.direction === 'faster' && evw.actual < evw.expected, JSON.stringify(evw));
+check('expected vs actual: wording is about function, not nerves', !/nerve|neuropath|diagnos/i.test(evw.line));
+const rl = NT.run(longSteady);
+check('personal rate: steady history lowers the expected drift', rl[4].ratePerCycle < NT.PARAMS.alpha, `${rl[4].ratePerCycle}`);
+void eva0;
+
 console.log(failed ? `\n${failed} failed` : '\nAll checks passed'); process.exit(failed ? 1 : 0);

@@ -163,6 +163,22 @@ export default function Twin({ go }) {
         <p className="tw-sub">Each test on its own is noisy. Your twin combines them, trusts the reliable ones more, and gives one score. 100 is how you were at your first check-in.</p>
         <p className="fine">{i === 0 ? baselineMessage : `Experimental model uncertainty range: ${Math.round(step.scoreLow)}–${Math.round(step.scoreHigh)} on ${fmtDate(cur.date)}.`} The estimate is unvalidated; its range is model uncertainty, not a clinical confidence interval or measured decline.</p>
       </section>
+      {i > 0 && (() => {
+        const eva = FunctionTwin.expectedVsActual(step);
+        return (
+          <section className="tw-eva" aria-labelledby="eva-h">
+            <h2 id="eva-h">Expected and actual, cycle {cur.cycle}</h2>
+            {eva ? <>
+              <dl className="tw-eva-nums">
+                <div><dt>Expected from your own pattern</dt><dd>{eva.expected}<small>likely {eva.expectedLow} to {eva.expectedHigh}</small></dd></div>
+                <div><dt>Your score this cycle</dt><dd>{eva.actual}</dd></div>
+              </dl>
+              <p className={eva.direction === 'faster' ? 'tw-eva-line worse' : 'tw-eva-line'}>{eva.line}</p>
+              <p className="fine">The expectation comes from how your own scores have changed per cycle so far. It is an experimental estimate, not a prediction of your future.</p>
+            </> : <p className="muted">After two more check-ins, your twin will learn your own pattern and show what it expected for each cycle next to what happened.</p>}
+          </section>
+        );
+      })()}
       {demoMode && <p className="notice rose" role="note">Demo estimate. This fictional timeline uses simulated measurements and does not describe a real person.</p>}
       {sourceNotice && <p className="notice rose" role="note">{sourceNotice} Chart values include these sample or simulated measurements.</p>}
       {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">Symptoms-only check-in. Walking, balance, and hand performance were not measured.</p>}
