@@ -7,10 +7,12 @@ import Trends from '../core/trends.js';
 import Scans from '../core/scans.js';
 import { checkinsForTwin, hasExcludedPhysicalMeasurements } from '../core/checkinSource.js';
 import { useStore } from '../store.jsx';
-import { fmtDate, greeting, today } from '../lib/format.js';
+import { fmtDate, fmtLong, greeting, today } from '../lib/format.js';
+import { checkinStatus } from '../core/schedule.js';
+import QuickLog from '../components/QuickLog.jsx';
 
 export default function Home({ go }) {
-  const { user, checkins, scans } = useStore();
+  const { user, checkins, scans, schedule } = useStore();
   const twinInputs = useMemo(
     () => checkinsForTwin(checkins, user?.mode === 'demo'),
     [checkins, user?.mode],
@@ -20,25 +22,17 @@ export default function Home({ go }) {
   const step = twin[twin.length - 1];
   const flags = checkins.length > 1 ? Trends.compare(twinInputs[0], twinInputs[twinInputs.length - 1]) : [];
   const level = flags.length ? Trends.overall(flags) : null;
-  const lastScan = scans[scans.length - 1];
   const doneToday = last?.date === today() && !last.demo;
+  const demoMode = user?.mode === 'demo';
+  const sched = checkinStatus(schedule, demoMode ? checkins.map((c) => ({ ...c, demo: false })) : checkins, today());
+  const when = (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`);
+  const nextLine = sched.next
+    ? `Your next infusion is ${fmtLong(sched.next)}, ${when(sched.daysUntil)}.${sched.due ? ' Your check-in is due.' : sched.doneForNext ? ' You’ve already checked in for it.' : ''}`
+    : null;
   const groups = Scans.groupOpinions(scans);
   const opinionGroups = groups.filter((g) => g.length > 1).length;
 
   const sinceLast = twinInputs.length > 1 ? Trends.compare(twinInputs[twinInputs.length - 2], twinInputs[twinInputs.length - 1]) : [];
-  const stats = [
-    { n: checkins.length, k: checkins.length === 1 ? 'check-in so far' : 'check-ins so far' },
-    { n: last ? `C${last.cycle + (doneToday ? 1 : 1)}` : 'C1', k: doneToday ? 'next check-in' : 'check-in due before this infusion' },
-    { n: scans.length, k: scans.length === 1 ? 'scan report added' : 'scan reports added' },
-    { n: opinionGroups, k: opinionGroups === 1 ? 'scan with a second opinion' : 'scans with a second opinion' },
-  ];
-  const LINKS = [
-    { to: 'checkin', t: 'Check in', d: 'Three questions, a walk, standing still, and a tap test.' },
-    { to: 'twin', t: 'My twin', d: checkins.length ? `Every check-in through cycle ${last.cycle}.` : 'Starts after your first check-in.' },
-    { to: 'scans', t: 'Scans', d: scans.length ? 'Every measured spot, scan after scan.' : 'Add a radiology report.' },
-    { to: 'report', t: 'Report', d: 'One page for your oncologist.' },
-  ];
-
   return (
     <div className="wrap wide home-ed">
       <section className="ed-hero" aria-labelledby="greet-h">
@@ -48,16 +42,14 @@ export default function Home({ go }) {
         </div>
         <div className="ed-next">
           <p className="mono ed-kicker">{doneToday ? 'Today' : 'Before your next infusion'}</p>
+          {nextLine && <p className="ed-next-t">{nextLine}</p>}
           <p className="ed-next-t">{doneToday ? 'You’ve checked in today. Your twin and report are up to date.' : checkins.length ? 'A two-minute check-in: three questions, a short walk, standing still, and a tap test.' : 'Set your starting point with a first two-minute check-in.'}</p>
           <button type="button" className="btn primary" onClick={() => go(doneToday ? 'twin' : 'checkin')}>
             {doneToday ? 'See my twin' : checkins.length ? 'Start check-in' : 'Do your first check-in'} <Icon name="arrowRight" size={18} />
           </button>
+          <p className="fine"><button type="button" className="linkish" onClick={() => go('schedule')}>{schedule.length ? 'Edit infusion dates and reminders' : 'Add your infusion dates to get reminders'}</button></p>
         </div>
       </section>
-
-      <ul className="ed-stats" aria-label="At a glance">
-        {stats.map((x, i) => <li key={i}><span className="mono">[0{i + 1}]</span><b>{x.n}</b><small>{x.k}</small></li>)}
-      </ul>
 
       {checkins.length > 0 && (
         <section className="ed-twin" aria-labelledby="twin-sum">
@@ -84,26 +76,17 @@ export default function Home({ go }) {
               : hasExcludedPhysicalMeasurements(checkins)
                 ? <p className="fine">Sample or unverified physical measurements are excluded from this personal estimate.</p>
                 : null}
-            <p className="mono ed-kicker" style={{ marginTop: 22 }}>Latest scan</p>
-            {lastScan ? <>
-              <p className="ed-scan"><b>{lastScan.kind}, {fmtDate(lastScan.date)}</b><span>{lastScan.extracted.plain || lastScan.extracted.impression}</span></p>
-              {opinionGroups > 0 && <p className="fine">Second opinion on file.</p>}
-            </> : <p className="muted">Add a radiology report to see measurements next to your check-ins.</p>}
             <button type="button" className="linkish" onClick={() => go('twin')}>Open my twin</button>
           </aside>
         </section>
       )}
 
-      <nav className="ed-links" aria-label="Go to">
-        {LINKS.map((l, i) => (
-          <button key={l.to} type="button" onClick={() => go(l.to)}>
-            <span className="mono">0{i + 1}</span>
-            <b>{l.t} <Icon name="arrowRight" size={18} /></b>
-            <small>{l.d}</small>
-          </button>
-        ))}
-      </nav>
+      {checkins.length > 0 && <QuickLog sinceDate={last.date} />}
 
+      <section className="home-more" aria-label="Also in Steadi">
+        <button type="button" onClick={() => go('report')}><Icon name="report" size={20} /><span><b>Share with your care team</b><small>One page with what changed and your questions.</small></span><Icon name="arrowRight" size={18} /></button>
+        <button type="button" onClick={() => go('scans')}><Icon name="scan" size={20} /><span><b>Scan reports</b><small>{scans.length ? `${scans.length} added${opinionGroups ? ', with a second opinion' : ''}.` : 'Optional. Add a radiology report to see it next to your check-ins.'}</small></span><Icon name="arrowRight" size={18} /></button>
+      </section>
     </div>
   );
 }

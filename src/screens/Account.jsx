@@ -1,10 +1,14 @@
 import Icon from '../components/Icon.jsx';
 import { useStore, CLOUD_ENABLED } from '../store.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
+import { useState } from 'react';
+import { readPrefs, savePrefs } from '../lib/prefs.js';
 
 export default function Account({ go }) {
   const { user, signOut, deleteAll, checkins, scans } = useStore();
   const confirm = useConfirm();
+  const [prefs, setPrefs] = useState(readPrefs());
+  const toggleBig = () => { const p = { ...prefs, big: !prefs.big }; setPrefs(p); savePrefs(p); };
   const where = { cloud: 'Saved to your account. Only you can see it.', device: 'Saved in this browser on this device only.', demo: 'Demo patient. Nothing is saved.' }[user.mode];
   return (
     <div className="wrap">
@@ -18,6 +22,11 @@ export default function Account({ go }) {
           <button type="button" className="btn" onClick={async () => { await signOut(); go('welcome'); }}><Icon name="logout" size={18} /> {user.mode === 'demo' ? 'Leave the demo' : 'Sign out'}</button>
           {user.mode !== 'demo' && <button type="button" className="btn danger" onClick={async () => { if (await confirm('Delete every check-in and scan report? This can’t be undone.', 'Delete everything', true)) await deleteAll(); }}><Icon name="trash" size={18} /> Delete all my data</button>}
         </div>
+      </section>
+      <section className="card">
+        <h3>Easier to see and tap</h3>
+        <p className="muted">Larger text and bigger buttons, including the 0 to 10 rating buttons. Helpful if your fingertips are numb or your eyes are tired.</p>
+        <button type="button" className="btn" role="switch" aria-checked={!!prefs.big} onClick={toggleBig}>{prefs.big ? 'Larger text and buttons: on' : 'Larger text and buttons: off'}</button>
       </section>
       <section className="card">
         <h3>About this app</h3>

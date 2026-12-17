@@ -23,10 +23,12 @@ function Scale({ id, label, value, onChange }) {
         ))}
       </div>
       <div className="nrs-bands" aria-hidden="true"><span style={{ flex: 1 }}>None</span><span style={{ flex: 3 }}>Mild</span><span style={{ flex: 3 }}>Moderate</span><span style={{ flex: 4 }}>Severe</span></div>
-      <p className="nrs-val" aria-live="polite">Selected: <b>{value}</b> ({WORD(value)})</p>
+      <p className="nrs-val" aria-live="polite">{value == null ? 'Not answered yet. Tap a number, 0 if you’ve had none.' : <>Selected: <b>{value}</b> ({WORD(value)})</>}</p>
     </fieldset>
   );
 }
+const QS_VALUES = (d) => [d.symptoms.feetNumb, d.symptoms.handsNumb, d.symptoms.feetPain, d.buttons, d.falls];
+
 function Options({ label, options, value, onChange }) {
   return (
     <div className="opts" role="radiogroup" aria-label={label}>
@@ -99,7 +101,9 @@ export default function CheckIn({ go }) {
   const lastCycle = (user.mode === 'demo' ? checkins : real).slice(-1)[0]?.cycle || 0;
   const [step, setStep] = useState(1);
   const [q, setQ] = useState(0);
-  const [d, setD] = useState({ cycle: lastCycle + 1, date: today(), symptoms: { feetNumb: 0, handsNumb: 0, feetPain: 0 }, buttons: false, falls: 'none', source: 'sensor' });
+  const [d, setD] = useState({ cycle: lastCycle + 1, date: today(), symptoms: { feetNumb: null, handsNumb: null, feetPain: null }, buttons: null, falls: null, source: 'sensor' });
+  // Every question starts unanswered, so a rushed check-in can't record "none" without the person choosing it.
+  const [missing, setMissing] = useState([]);
   const measurementSources = useRef({});
   const [saved, setSaved] = useState(null);
   const [saveErr, setSaveErr] = useState('');
@@ -201,14 +205,21 @@ export default function CheckIn({ go }) {
           { short: 'Numbness or tingling, feet', ans: `${d.symptoms.feetNumb}/10`, title: 'Rate the numbness or tingling in your feet over the past 7 days.', body: <Scale id="feet" label="Numbness or tingling in my feet" value={d.symptoms.feetNumb} onChange={(v) => sym('feetNumb', v)} /> },
           { short: 'Numbness or tingling, hands', ans: `${d.symptoms.handsNumb}/10`, title: 'Rate the numbness or tingling in your hands over the past 7 days.', body: <Scale id="hands" label="Numbness or tingling in my hands" value={d.symptoms.handsNumb} onChange={(v) => sym('handsNumb', v)} /> },
           { short: 'Burning or pain, feet', ans: `${d.symptoms.feetPain}/10`, title: 'Rate any burning or pain in your feet over the past 7 days.', body: <Scale id="pain" label="Burning or pain in my feet" value={d.symptoms.feetPain} onChange={(v) => sym('feetPain', v)} /> },
-          { short: 'Fine hand tasks', ans: d.buttons ? 'Yes' : 'No', title: 'Have you had trouble with buttons, zips, or picking up small objects?', body: <Options label="Trouble with fine hand tasks" value={d.buttons} onChange={(v) => set({ buttons: v })} options={[[false, 'No'], [true, 'Yes']]} /> },
-          { short: 'Falls', ans: { none: 'None', near: 'Near-fall', fall: 'Fall' }[d.falls], title: 'Since your last check-in, have you fallen or tripped?', body: (<>
+          { short: 'Fine hand tasks', ans: d.buttons == null ? '' : d.buttons ? 'Yes' : 'No', title: 'Have you had trouble with buttons, zips, or picking up small objects?', body: <Options label="Trouble with fine hand tasks" value={d.buttons} onChange={(v) => set({ buttons: v })} options={[[false, 'No'], [true, 'Yes']]} /> },
+          { short: 'Falls', ans: { none: 'None', near: 'Near-fall', fall: 'Fall' }[d.falls] || '', title: 'Since your last check-in, have you fallen or tripped?', body: (<>
             <Options label="Falls since last check-in" value={d.falls} onChange={(v) => set({ falls: v })} options={[['none', 'No falls or trips'], ['near', 'Tripped or caught myself'], ['fall', 'Fell']]} />
             {d.falls === 'fall' && <p className="notice red" style={{ marginTop: 14 }}>If you fell and were hurt, or your numbness came on suddenly, call your care team today rather than waiting for your next visit.</p>}
           </>) },
         ];
         return (
-          <form className="form-list" onSubmit={(e) => { e.preventDefault(); goStep(2); }}>
+          <form className="form-list" onSubmit={(e) => {
+            e.preventDefault();
+            const vals = [d.symptoms.feetNumb, d.symptoms.handsNumb, d.symptoms.feetPain, d.buttons, d.falls];
+            const gaps = vals.map((v, k) => (v == null ? k : -1)).filter((k) => k >= 0);
+            setMissing(gaps);
+            if (gaps.length) { document.getElementById(`ci-q-${gaps[0]}`)?.scrollIntoView({ block: 'center' }); return; }
+            goStep(2);
+          }}>
             <header className="fl-head">
               <div>
                 <p className="mono form-k">Step 1 of 5 · symptom questionnaire</p>
@@ -221,7 +232,7 @@ export default function CheckIn({ go }) {
             </header>
             <ol className="fl-items">
               {QS.map((x, k) => (
-                <li key={k}>
+                <li key={k} id={`ci-q-${k}`} className={missing.includes(k) && QS_VALUES(d)[k] == null ? 'unanswered' : ''}>
                   <span className="n mono">{String(k + 1).padStart(2, '0')}</span>
                   <div>
                     <h2>{x.title}</h2>
@@ -231,6 +242,7 @@ export default function CheckIn({ go }) {
                 </li>
               ))}
             </ol>
+            {missing.some((k) => QS_VALUES(d)[k] == null) && <p className="error" role="alert">Please answer {missing.filter((k) => QS_VALUES(d)[k] == null).length === 1 ? 'the question marked above' : 'the questions marked above'} before continuing.</p>}
             <div className="form-foot"><span className="fine">About 20 seconds. Next: a 30-second walk.</span><button type="submit" className="btn primary">Continue to walking test</button></div>
           </form>
         );

@@ -11,6 +11,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { createClient } from '@supabase/supabase-js';
 import { buildDemoCheckins } from './core/demo.js';
 import { buildDemoScans } from './core/demoScans.js';
+import { addDays, cleanSchedule } from './core/schedule.js';
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL;
 const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -35,6 +36,8 @@ export function StoreProvider({ children }) {
   const [user, setUser] = useState(null);
   const [checkins, setCheckins] = useState([]);
   const [scans, setScans] = useState([]);
+  const [schedule, setScheduleState] = useState([]); // infusion dates
+  const [events, setEvents] = useState([]);           // falls and other things logged between check-ins
   const [error, setError] = useState('');
 
   // ---------- loading ----------
@@ -43,6 +46,8 @@ export function StoreProvider({ children }) {
     if (e) { setError(`Couldn't load your data: ${e.message}`); return; }
     setCheckins(data.filter((r) => r.kind === 'checkin').map((r) => r.data).sort(byCycle));
     setScans(data.filter((r) => r.kind === 'scan').map((r) => r.data).sort(byDate));
+    setEvents(data.filter((r) => r.kind === 'event').map((r) => r.data).sort(byDate));
+    setScheduleState(cleanSchedule(data.find((r) => r.kind === 'schedule')?.data?.dates));
     setUser({ mode: 'cloud', id: u.id, email: u.email, name: u.user_metadata?.name || u.email.split('@')[0] });
     setStatus('signedIn');
   }, []);
@@ -55,15 +60,15 @@ export function StoreProvider({ children }) {
         if (data.session) { await loadCloud(data.session.user); }
         else {
           const p = read(PROFILE_KEY, null);
-          if (p) { setUser(p); const d = read(DATA_KEY, { checkins: [], scans: [] }); setCheckins(d.checkins.sort(byCycle)); setScans(d.scans.sort(byDate)); setStatus('signedIn'); }
+          if (p) { setUser(p); const d = read(DATA_KEY, { checkins: [], scans: [] }); setCheckins(d.checkins.sort(byCycle)); setScans(d.scans.sort(byDate)); setEvents((d.events || []).sort(byDate)); setScheduleState(cleanSchedule(d.schedule)); setStatus('signedIn'); }
           else setStatus('signedOut');
         }
         sub = supabase.auth.onAuthStateChange((evt, session) => {
-          if (evt === 'SIGNED_OUT') { setUser(null); setCheckins([]); setScans([]); setStatus('signedOut'); }
+          if (evt === 'SIGNED_OUT') { setUser(null); setCheckins([]); setScans([]); setEvents([]); setScheduleState([]); setStatus('signedOut'); }
         }).data.subscription;
       } else {
         const p = read(PROFILE_KEY, null);
-        if (p && p.mode === 'device') { setUser(p); const d = read(DATA_KEY, { checkins: [], scans: [] }); setCheckins(d.checkins.sort(byCycle)); setScans(d.scans.sort(byDate)); setStatus('signedIn'); }
+        if (p && p.mode === 'device') { setUser(p); const d = read(DATA_KEY, { checkins: [], scans: [] }); setCheckins(d.checkins.sort(byCycle)); setScans(d.scans.sort(byDate)); setEvents((d.events || []).sort(byDate)); setScheduleState(cleanSchedule(d.schedule)); setStatus('signedIn'); }
         else setStatus('signedOut');
       }
     })();
@@ -72,8 +77,8 @@ export function StoreProvider({ children }) {
 
   // Device mode persists after every change.
   useEffect(() => {
-    if (user?.mode === 'device') write(DATA_KEY, { checkins, scans });
-  }, [user, checkins, scans]);
+    if (user?.mode === 'device') write(DATA_KEY, { checkins, scans, events, schedule });
+  }, [user, checkins, scans, events, schedule]);
 
   // ---------- sign in / out ----------
   const signUp = useCallback(async (name, email, password) => {
@@ -96,19 +101,24 @@ export function StoreProvider({ children }) {
     const p = { mode: 'device', name: name.trim() || 'Patient' };
     write(PROFILE_KEY, p);
     const d = read(DATA_KEY, { checkins: [], scans: [] });
-    setUser(p); setCheckins(d.checkins.sort(byCycle)); setScans(d.scans.sort(byDate)); setStatus('signedIn');
+    setUser(p); setCheckins(d.checkins.sort(byCycle)); setScans(d.scans.sort(byDate)); setEvents((d.events || []).sort(byDate)); setScheduleState(cleanSchedule(d.schedule)); setStatus('signedIn');
   }, []);
 
   const startDemo = useCallback(() => {
     const c = buildDemoCheckins();
     setUser({ mode: 'demo', name: 'Maria' });
-    setCheckins(c); setScans(buildDemoScans(c)); setStatus('signedIn');
+    setCheckins(c); setScans(buildDemoScans(c));
+    // Demo: an infusion the day after each check-in, and one three weeks after the last.
+    const last = c[c.length - 1].date;
+    setScheduleState(cleanSchedule([...c.map((x) => addDays(x.date, 1)), addDays(last, 22)]));
+    setEvents([{ id: 'demo-ev-1', date: addDays(last, -9), kind: 'near', demo: true }]);
+    setStatus('signedIn');
   }, []);
 
   const signOut = useCallback(async () => {
     if (user?.mode === 'cloud') await supabase.auth.signOut();
     if (user?.mode === 'device') remove(PROFILE_KEY);
-    setUser(null); setCheckins([]); setScans([]); setStatus('signedOut');
+    setUser(null); setCheckins([]); setScans([]); setEvents([]); setScheduleState([]); setStatus('signedOut');
   }, [user]);
 
   // ---------- data ----------
@@ -132,13 +142,29 @@ export function StoreProvider({ children }) {
     setScans((list) => list.filter((x) => x.id !== id));
   }, [user]);
 
+  const setSchedule = useCallback(async (dates) => {
+    const clean = cleanSchedule(dates);
+    if (user?.mode === 'cloud') await cloudUpsert('schedule', { id: `schedule-${user.id}`, dates: clean });
+    setScheduleState(clean);
+  }, [user]);
+
+  const addEvent = useCallback(async (e) => {
+    if (user?.mode === 'cloud') await cloudUpsert('event', e);
+    setEvents((list) => [...list.filter((x) => x.id !== e.id), e].sort(byDate));
+  }, [user]);
+
+  const removeEvent = useCallback(async (id) => {
+    if (user?.mode === 'cloud') { const { error: e } = await supabase.from('records').delete().eq('id', id); if (e) throw new Error(e.message); }
+    setEvents((list) => list.filter((x) => x.id !== id));
+  }, [user]);
+
   const deleteAll = useCallback(async () => {
     if (user?.mode === 'cloud') { const { error: e } = await supabase.from('records').delete().neq('id', ''); if (e) throw new Error(e.message); }
     if (user?.mode === 'device') remove(DATA_KEY);
-    setCheckins([]); setScans([]);
+    setCheckins([]); setScans([]); setEvents([]); setScheduleState([]);
   }, [user]);
 
-  const value = useMemo(() => ({ status, user, checkins, scans, error, setError, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, saveScan, removeScan, deleteAll }),
-    [status, user, checkins, scans, error, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, saveScan, removeScan, deleteAll]);
+  const value = useMemo(() => ({ status, user, checkins, scans, schedule, events, error, setError, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, saveScan, removeScan, setSchedule, addEvent, removeEvent, deleteAll }),
+    [status, user, checkins, scans, schedule, events, error, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, saveScan, removeScan, setSchedule, addEvent, removeEvent, deleteAll]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

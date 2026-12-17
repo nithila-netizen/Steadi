@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Icon from './components/Icon.jsx';
 import { Wordmark } from './components/Logo.jsx';
-import { useStore, HOSTED_PREVIEW } from './store.jsx';
+import { useStore, HOSTED_PREVIEW, CLOUD_ENABLED } from './store.jsx';
 import Landing from './screens/Landing.jsx';
 import Auth from './screens/Auth.jsx';
 import Home from './screens/Home.jsx';
@@ -10,15 +10,16 @@ import Twin from './screens/Twin.jsx';
 import ScansScreen from './screens/ScansScreen.jsx';
 import Report from './screens/Report.jsx';
 import Account from './screens/Account.jsx';
+import SensorTest from './screens/SensorTest.jsx';
+import Schedule from './screens/Schedule.jsx';
 
-const PUBLIC = ['welcome', 'signin', 'signup'];
-const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account'];
+const PUBLIC = ['welcome', 'signin', 'signup', 'sensortest'];
+const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest', 'schedule'];
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'checkin', label: 'Check in', icon: 'plus', cta: true },
   { id: 'twin', label: 'My twin', icon: 'timeline' },
-  { id: 'scans', label: 'Scans', icon: 'scan' },
-  { id: 'report', label: 'Report', icon: 'report' },
+  { id: 'report', label: 'Share', icon: 'report' },
 ];
 const readHash = () => (location.hash || '').replace(/^#\/?/, '') || '';
 
@@ -46,8 +47,8 @@ export default function App() {
             <button type="button" className="brand account" onClick={() => go('account')} aria-label="Your account"><span className="avatar">{user.name[0]?.toUpperCase()}</span></button>
           </> : (
             <div className="account">
-              {v !== 'signin' && <button type="button" className="btn ghost small" onClick={() => go('signin')}>Sign in</button>}
-              {v !== 'signup' && <button type="button" className="btn primary small" onClick={() => go('signup')}>Create account</button>}
+              {CLOUD_ENABLED && v !== 'signin' && <button type="button" className="btn ghost small" onClick={() => go('signin')}>Sign in</button>}
+              {v !== 'signup' && <button type="button" className="btn primary small" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create account' : 'Get started'}</button>}
             </div>
           )}
         </div>
@@ -65,10 +66,12 @@ export default function App() {
         {v === 'scans' && <ScansScreen go={go} />}
         {v === 'report' && <Report go={go} />}
         {v === 'account' && <Account go={go} />}
+        {v === 'sensortest' && <SensorTest go={go} />}
+        {v === 'schedule' && <Schedule go={go} />}
       </main>
 
       {v !== 'welcome' && <div className="app-meadow" aria-hidden="true" />}
-      {!signedIn && <footer className="site-foot"><div className="wrap wide"><p className="fine">Prototype built for Gator Hack V. Not a medical device. Explanations by Gemma 4. Measurements are approximate and only meaningful compared with your own earlier check-ins.</p></div></footer>}
+      {!signedIn && <footer className="site-foot"><div className="wrap wide"><p className="fine">Early prototype. Not a medical device and not clinically validated. Explanations by Gemma 4. Measurements are approximate and only meaningful compared with your own earlier check-ins.</p></div></footer>}
 
       {signedIn && (
         <nav className="tabbar" aria-label="Sections">

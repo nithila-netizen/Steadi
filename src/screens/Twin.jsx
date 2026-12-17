@@ -137,7 +137,8 @@ export default function Twin({ go }) {
     .map((c) => ({ cycle: c.cycle, source: sourceKind(c), description: sourceDescription(c) }))
     .filter((c, index) => c.source !== 'sensor'
       || Object.values(checkins[index].measurementSources || {}).includes('sample'));
-  const sourceNotice = sourceNotes.length
+  // In demo mode the demo notice already says every value is simulated; listing each cycle repeats it.
+  const sourceNotice = sourceNotes.length && !demoMode
     ? `${sourceNotes.map((c) => `Cycle ${c.cycle}: ${c.description}`).join(' ')} ${demoMode
       ? 'This is a fictional demo estimate.'
       : 'Sample and simulated physical measurements are excluded from this personal estimate. For older mixed or unknown-source entries without task details, all physical measurements are excluded; saved values and symptom answers are retained.'}`
@@ -162,6 +163,22 @@ export default function Twin({ go }) {
         <p className="tw-sub">Each test on its own is noisy. Your twin combines them, trusts the reliable ones more, and gives one score. 100 is how you were at your first check-in.</p>
         <p className="fine">{i === 0 ? baselineMessage : `Experimental model uncertainty range: ${Math.round(step.scoreLow)}–${Math.round(step.scoreHigh)} on ${fmtDate(cur.date)}.`} The estimate is unvalidated; its range is model uncertainty, not a clinical confidence interval or measured decline.</p>
       </section>
+      {i > 0 && (() => {
+        const eva = FunctionTwin.expectedVsActual(step);
+        return (
+          <section className="tw-eva" aria-labelledby="eva-h">
+            <h2 id="eva-h">Expected and actual, cycle {cur.cycle}</h2>
+            {eva ? <>
+              <dl className="tw-eva-nums">
+                <div><dt>Expected from your own pattern</dt><dd>{eva.expected}<small>likely {eva.expectedLow} to {eva.expectedHigh}</small></dd></div>
+                <div><dt>Your score this cycle</dt><dd>{eva.actual}</dd></div>
+              </dl>
+              <p className={eva.direction === 'faster' ? 'tw-eva-line worse' : 'tw-eva-line'}>{eva.line}</p>
+              <p className="fine">The expectation comes from how your own scores have changed per cycle so far. It is an experimental estimate, not a prediction of your future.</p>
+            </> : <p className="muted">After two more check-ins, your twin will learn your own pattern and show what it expected for each cycle next to what happened.</p>}
+          </section>
+        );
+      })()}
       {demoMode && <p className="notice rose" role="note">Demo estimate. This fictional timeline uses simulated measurements and does not describe a real person.</p>}
       {sourceNotice && <p className="notice rose" role="note">{sourceNotice} Chart values include these sample or simulated measurements.</p>}
       {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">Symptoms-only check-in. Walking, balance, and hand performance were not measured.</p>}
@@ -193,7 +210,17 @@ export default function Twin({ go }) {
         {flags.length ? <><p className="muted chg-intro">Grouped by area. Each row shows your first check-in, then this one.</p><ChangeList flags={flags} /></>
           : <p className="muted">No recorded symptom or sensor change crossed the comparison thresholds.</p>}
 
-        <h2>What the twin is listening to</h2>
+      </>}
+
+      <div className="actions">
+        <button type="button" className="btn primary" onClick={() => go('report')}><Icon name="report" size={18} /> Share with my care team</button>
+        <button type="button" className="btn" onClick={() => go('checkin')}><Icon name="plus" size={18} /> New check-in</button>
+      </div>
+
+      <h2>More detail</h2>
+      <p className="muted">Everything below is optional. Open what you’re curious about.</p>
+      {i > 0 && <details className="more tw-more">
+        <summary>What the twin is listening to</summary>
         <p className="muted">{FunctionTwin.disagreements(step)} The bar shows each signal; the pink tick is the twin’s combined estimate. “Counts” is how much each signal contributes, based on how noisy it tends to be.</p>
         <div className="card drivers">
           {step.signals.map((g) => {
@@ -207,9 +234,10 @@ export default function Twin({ go }) {
             );
           })}
         </div>
-      </>}
+      </details>}
 
-      <h2>What you can see</h2>
+      <details className="more tw-more">
+      <summary>Body map and walking rhythm</summary>
       <section className="card stage">
         <figure className="body-fig"><BodyMap symptoms={cur.symptoms} /><figcaption className="fine">Glow shows the numbness, tingling, or pain you reported</figcaption></figure>
         <div>
@@ -224,16 +252,20 @@ export default function Twin({ go }) {
           {(base.gait?.ok || cur.gait?.ok) && <p className="fine">Baseline: {walkingDescription(base)} Cycle {cur.cycle}: {walkingDescription(cur)} Uneven gaps show uneven timing.</p>}
         </div>
       </section>
+      </details>
 
-      <h2>Your tumor and your function, side by side</h2>
+      <details className="more tw-more">
+      <summary>Your scans and your function, side by side</summary>
       <section className="card">
         <p className="muted" style={{ marginTop: 0 }}>Tumor sizes come from your radiology reports. When two doctors read the same scan, the shaded bar shows the range between them. The app never weighs one against the other: that’s a conversation for you and your oncologist.</p>
         <DualTimeline tumor={tumor} twin={twin} />
         <div className="actions" style={{ marginBottom: 0 }}><button type="button" className="btn rose" onClick={() => go('scans')}><Icon name="scan" size={18} /> {scans.length ? 'View scan reports' : 'Add a scan report'}</button></div>
       </section>
+      </details>
 
-      {sourceNotice && <p className="notice rose" role="note">{sourceNotice} The selected cycle is highlighted in each chart.</p>}
-      <h2>Each measurement over time</h2>
+      <details className="more tw-more">
+      <summary>Each measurement over time</summary>
+      <p className="fine">The selected cycle is highlighted in each chart.</p>
       <div className="trends">
         {METRICS.map((m) => {
           const vals = checkins.map(m.get);
@@ -247,17 +279,13 @@ export default function Twin({ go }) {
           );
         })}
       </div>
+      </details>
 
-      <details className="more" style={{ marginTop: 18 }}>
+      <details className="more tw-more">
         <summary>How the twin works</summary>
         <p>The twin is an experimental state-space model (a Kalman filter), the kind of model engineers use to track things they can’t see directly. It assumes each chemo cycle may bring a little change. At each check-in it compares that expectation with your signals and trusts the less noisy ones more. A model discrepancy is not, by itself, evidence of deterioration.</p>
         <p>It estimates function, not your nerves directly. Changes can come from nerve side effects, tiredness, anemia, pain, or other causes. Its settings are illustrative, not clinically calibrated, and it doesn’t predict your future. The displayed range represents model uncertainty, not a clinical confidence interval.</p>
       </details>
-
-      <div className="actions">
-        <button type="button" className="btn primary" onClick={() => go('checkin')}><Icon name="plus" size={18} /> New check-in</button>
-        <button type="button" className="btn" onClick={() => go('report')}><Icon name="report" size={18} /> Make a report for my care team</button>
-      </div>
       </div>
     </div>
   );

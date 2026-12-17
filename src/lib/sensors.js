@@ -13,8 +13,15 @@ export function speak(text) {
 }
 export const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
 
+// iPhone Safari only speaks if speech was started during a tap. The test's
+// voice cues come seconds later, so prime the speech engine inside the tap.
+export function primeSpeech() {
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
+}
+
 export async function requestMotion({ signal } = {}) {
   throwIfAborted(signal);
+  primeSpeech();
   if (!window.isSecureContext) throw new Error('Motion sensors only work on a secure (https) page. Open the deployed site on your phone, or use a sample.');
   if (typeof DeviceMotionEvent === 'undefined') throw new Error("This browser doesn't give access to motion sensors. Try Safari or Chrome on a phone, or use a sample.");
   if (typeof DeviceMotionEvent.requestPermission === 'function') {

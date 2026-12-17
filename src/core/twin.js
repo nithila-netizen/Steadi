@@ -83,7 +83,10 @@ function run(checkins, params = {}) {
   checkins.forEach((c, k) => {
     // Predict: exposure = number of cycles since the previous check-in.
     const exposure = k === 0 ? 0 : Math.max(0, c.cycle - prevCycle);
-    const priorMean = m + P.alpha * exposure;
+    // Per-cycle drift: starts at the default and moves toward this person's own
+    // observed rate as their check-ins accumulate (fully personal after 4 cycles of history).
+    const rate = personalRate(out, P.alpha);
+    const priorMean = m + rate * exposure;
     const priorVar = v + (k === 0 ? 0 : P.Q * Math.max(1, exposure));
     let mean = priorMean, vr = priorVar;
     const signals = [];
@@ -121,10 +124,42 @@ function run(checkins, params = {}) {
       // Function score for display: 100 = same as the first check-in, lower = more change.
       score: +(100 - mean).toFixed(1), scoreLow: +(100 - Math.min(100, mean + 1.64 * sd)).toFixed(1), scoreHigh: +(100 - Math.max(0, mean - 1.64 * sd)).toFixed(1),
       scorePrior: +(100 - priorMean).toFixed(1),
+      scorePriorLow: +(100 - Math.min(100, priorMean + 1.64 * priorSd)).toFixed(1),
+      scorePriorHigh: +(100 - Math.max(0, priorMean - 1.64 * priorSd)).toFixed(1),
+      ratePerCycle: k === 0 ? null : +rate.toFixed(1),
+      personal: k >= 3, // expectation based on at least two earlier cycles of this person's own data
     });
     m = mean; v = vr; prevCycle = c.cycle;
   });
   return out;
+}
+
+// The person's own average change per cycle so far, shrunk toward the default
+// while there is little history. Never negative (recovery is handled by the data).
+function personalRate(history, alpha) {
+  if (history.length < 2) return alpha;
+  const first = history[0], last = history[history.length - 1];
+  const cycles = last.cycle - first.cycle;
+  if (cycles <= 0) return alpha;
+  const observed = Math.max(0, (last.mean - first.mean) / cycles);
+  const w = Math.min(1, cycles / 4);
+  return (1 - w) * alpha + w * observed;
+}
+
+/**
+ * expectedVsActual(step) -> null while learning, else
+ *   { expected, expectedLow, expectedHigh, actual, direction: 'faster'|'slower'|'in-line', line }
+ * Scores are function scores (100 = first check-in). Wording stays about function.
+ */
+function expectedVsActual(step) {
+  if (!step || !step.personal) return null;
+  const direction = step.surprise === 'worse' ? 'faster' : step.surprise === 'better' ? 'slower' : 'in-line';
+  const line = {
+    faster: 'Your walking, balance, and hand function changed more this cycle than your own earlier cycles predicted.',
+    slower: 'Your walking, balance, and hand function changed less this cycle than your own earlier cycles predicted.',
+    'in-line': 'This cycle is in line with your own pattern so far.',
+  }[direction];
+  return { expected: Math.round(step.scorePrior), expectedLow: Math.round(step.scorePriorLow), expectedHigh: Math.round(step.scorePriorHigh), actual: Math.round(step.score), direction, line };
 }
 
 /** Plain-language description of where the signals disagree with the twin. */
@@ -149,6 +184,6 @@ function interpretation(step, hasRecordedChange) {
   return '';
 }
 
-const api = { run, disagreements, interpretation, SIGNALS, PARAMS };
+const api = { run, disagreements, interpretation, expectedVsActual, SIGNALS, PARAMS };
 export const FunctionTwin = api;
 export default api;

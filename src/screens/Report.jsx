@@ -1,3 +1,4 @@
+import { describeEvents, eventsSince, eventLabel } from '../core/schedule.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import FunctionTwin from '../core/twin.js';
@@ -69,11 +70,21 @@ const AREAS = [
 ];
 const ringWord = (f) => (f >= 80 ? 'Close to your start' : f >= 50 ? 'Some change' : f >= 25 ? 'More change' : 'The most change');
 // Concentric rings (outer = walking), with a legend beside them. A full ring is the first check-in.
-function Rings({ step }) {
+// At the first check-in the twin has nothing to compare yet, so an area that
+// was measured shows a full ring as the starting point instead of "Not measured".
+const MEASURED_AT_START = {
+  walking: (c) => !!c?.gait?.ok,
+  balance: (c) => !!(c?.balance?.ok || c?.balanceClosed?.ok),
+  hands: (c) => !!(c?.tapping?.right?.ok || c?.tapping?.left?.ok || c?.buttons != null),
+  symptoms: (c) => !!c?.symptoms,
+};
+function Rings({ step, start }) {
+  const atStart = !step.signals.length;
   const rows = AREAS.map((a) => {
+    if (atStart) { const has = MEASURED_AT_START[a.id](start); return { ...a, fill: has ? 100 : 0, has, word: has ? 'Starting point' : 'Not measured' }; }
     const vals = step.signals.filter((g) => a.signals.includes(g.id) && g.value != null).map((g) => g.value);
-    const fill = vals.length ? Math.max(0, Math.min(100, 100 - vals.reduce((x, y) => x + y, 0) / vals.length)) : 100;
-    return { ...a, fill, has: vals.length > 0 };
+    const fill = vals.length ? Math.max(0, Math.min(100, 100 - vals.reduce((x, y) => x + y, 0) / vals.length)) : 0;
+    return { ...a, fill, has: vals.length > 0, word: vals.length ? ringWord(fill) : 'Not measured' };
   });
   const C = 2 * Math.PI * 40;
   return (
@@ -81,12 +92,12 @@ function Rings({ step }) {
       {rows.map((r, k) => {
         const off = C * (1 - r.fill / 100);
         return (
-          <li key={r.id} aria-label={`${r.name}: ${r.has ? ringWord(r.fill) : 'not measured'}`}>
+          <li key={r.id} aria-label={`${r.name}: ${r.word}`}>
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <circle cx="50" cy="50" r="40" fill="none" stroke={r.color} strokeOpacity="0.15" strokeWidth="10" />
               <circle cx="50" cy="50" r="40" fill="none" stroke={r.color} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} transform="rotate(-90 50 50)" className="ring-fill" style={{ '--from': C, '--to': off, animationDelay: `${0.1 + k * 0.1}s` }} />
             </svg>
-            <div><b>{r.name}</b><span>{r.has ? ringWord(r.fill) : 'Not measured'}</span><small>{r.what}</small></div>
+            <div><b>{r.name}</b><span>{r.word}</span><small>{r.what}</small></div>
           </li>
         );
       })}
@@ -325,7 +336,7 @@ function Explorer({ checkins, twin, tracks }) {
 }
 
 export default function Report({ go }) {
-  const { user, checkins: allCheckins, scans: allScans } = useStore();
+  const { user, checkins: allCheckins, scans: allScans, events: allEvents } = useStore();
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
@@ -379,6 +390,12 @@ export default function Report({ go }) {
   const changed = new Set(flags.map((f) => f.id));
   const questions = [...(out?.questions || []), ...scans.flatMap((s) => s.opinion?.questions || [])].filter((q, k, a) => a.indexOf(q) === k);
   const twoReads = groups.filter((g) => g.length > 1);
+  // Falls and other things logged between check-ins, within the selected range (through today for the full range).
+  const logged = eventsSince(allEvents, first.date)
+    .filter((e) => fullRange || e.date <= last.date).reverse();
+  const loggedLine = describeEvents(logged);
+  const eva = checkins.length > 1 ? FunctionTwin.expectedVsActual(step) : null;
+  const evaLine = eva ? `${eva.line} Expected function score ${eva.expected} (likely ${eva.expectedLow} to ${eva.expectedHigh}); this cycle ${eva.actual}.` : '';
   const scoreInputNote = reportInputDescription(twinInputs, demoMode);
   const headline = `${demoMode ? 'Fictional demo' : 'Experimental'} function score ${r0(step.score)} out of 100; 100 is the first check-in, and lower scores indicate more model-estimated change. ${scoreInputNote}`;
   const summarySourceLabel = out?.source === 'gemma'
@@ -404,6 +421,8 @@ export default function Report({ go }) {
       const firstK = t.points.findIndex(Boolean);
       return `- ${t.location}: ${seen.join(' → ')}${firstK > 0 ? `, first seen ${fmtDate(tracks.dates[firstK])}` : ''}`;
     }), ''] : []),
+    ...(evaLine ? [`Compared with this patient's own pattern: ${evaLine}`, ''] : []),
+    ...(logged.length ? [loggedLine, ...logged.map((e) => `- ${fmtDate(e.date)}: ${eventLabel(e)}`), ''] : []),
     ...(questions.length ? ['Questions for the next visit', ...questions.map((q, k) => `${k + 1}. ${q}`), ''] : []),
     'Phone measurements are approximate and measure function, not nerves directly. Not a diagnosis.',
   ].join('\n');
@@ -429,6 +448,8 @@ export default function Report({ go }) {
               </span> : null}
               {!fullRange && <button type="button" className="linkish" onClick={() => setRange([0, allCheckins.length - 1])}>Show everything</button>}
             </div>
+            {eva && <p className={eva.direction === 'faster' ? 'rp-eva worse' : 'rp-eva'}><b>{eva.line}</b> Expected {eva.expected} (likely {eva.expectedLow} to {eva.expectedHigh}), this cycle {eva.actual}.</p>}
+            {logged.length > 0 && <div className="rp-logged"><p><b>{loggedLine}</b></p><ul>{logged.map((e) => <li key={e.id}>{fmtDate(e.date)}: {eventLabel(e)}</li>)}</ul></div>}
             <p className="fine">{headline} Model uncertainty range {r0(step.scoreLow)} to {r0(step.scoreHigh)}. Experimental, unvalidated estimate; not a diagnosis, clinical confidence interval, or measured physical decline.</p>
             <p className="rp-note">You don’t need to read this yourself. Copy it or show it at your next appointment.</p>
             <div className="sheet-actions no-print">
@@ -440,7 +461,7 @@ export default function Report({ go }) {
           </div>
           <div className="rp-rings">
             <p className="mono ed-kicker">Since the first check-in</p>
-            <Rings step={step} />
+            <Rings step={step} start={personalFirst} />
             <button type="button" className="linkish ring-help no-print" aria-expanded={showRingHelp} aria-controls="ring-help" onClick={() => setShowRingHelp(!showRingHelp)}>{showRingHelp ? 'Hide' : 'What do the rings mean?'}</button>
           </div>
         </section>
@@ -458,7 +479,7 @@ export default function Report({ go }) {
         <div className="detail-head">
           <p className="opt-tag">Only if you want to</p>
           <h2 id="detail-h">Look through it yourself</h2>
-          <p>This part is the detail your care team uses. Pick anything on the left to see it at every check-in. It’s fine to skip it.</p>
+          <p>This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
         </div>
         {demoMode
           ? <p className="notice rose" role="note">Fictional demo report. Simulated measurements are used only for the demo estimate.</p>
