@@ -90,6 +90,31 @@ function autocorrAt(x, lag) {
   return e0 && e1 ? s / Math.sqrt(e0 * e1) : 0;
 }
 
+/**
+ * recordingQuality(samples) -> null if fine, or a patient-facing reason to redo.
+ * Catches recordings that would feed the twin noise: phones that send motion
+ * data too slowly, and recordings with gaps (screen locked, app switched,
+ * browser throttled the page).
+ */
+function recordingQuality(samples) {
+  const times = [];
+  for (const s of samples || []) {
+    if (s == null || !isFinite(s.t) || !isFinite(s.ax) || !isFinite(s.ay) || !isFinite(s.az)) continue;
+    if (times.length && s.t <= times[times.length - 1]) continue;
+    times.push(s.t);
+  }
+  if (times.length < 20) return null; // the analyzers report "not enough data" themselves
+  const span = (times[times.length - 1] - times[0]) / 1000;
+  const rate = (times.length - 1) / span;
+  if (rate < MIN_RATE_HZ) return `This phone sent motion data too slowly (${Math.round(rate)} readings a second) to measure reliably. Close other apps, keep the screen on, and try again.`;
+  let maxGap = 0;
+  for (let i = 1; i < times.length; i++) maxGap = Math.max(maxGap, times[i] - times[i - 1]);
+  if (maxGap > MAX_GAP_MS) return 'The recording paused partway through, usually because the screen locked or another app opened. Keep the screen on and try again.';
+  return null;
+}
+const MIN_RATE_HZ = 25;
+const MAX_GAP_MS = 500;
+
 function preprocess(samples) {
   const times = [], mag = [];
   for (const s of samples) {
@@ -161,6 +186,8 @@ function detectPeaks(x, minDist, threshold) {
  */
 function analyze(samples, opts = {}) {
   const trim = opts.trimSeconds ?? 2;
+  const bad = recordingQuality(samples);
+  if (bad) return { ok: false, reason: bad };
   const pre = preprocess(samples);
   if (!pre) return { ok: false, reason: 'Not enough motion data was recorded.' };
   const a = Math.round(trim * FS), b = pre.x.length - Math.round(trim * FS);
@@ -174,6 +201,11 @@ function analyze(samples, opts = {}) {
 
   const peaks = detectPeaks(x, Math.round(per.stepLag * 0.6), 0.35 * energy);
   if (peaks.length < 8) return { ok: false, reason: 'Too few steps were detected. Try a longer walk.' };
+  // Coverage: steps should span most of the analyzed walk. A walk that stops
+  // halfway, or only a few seconds of rhythm in a mostly still recording,
+  // would give a cadence that isn't the person's usual walk.
+  const covered = (peaks[peaks.length - 1] - peaks[0]) / x.length;
+  if (covered < 0.6) return { ok: false, reason: 'Steps were only found in part of the recording. Please keep walking until you hear "Stop".' };
 
   const stepTimesSec = peaks.map((p) => (a + p) / FS); // seconds from recording start
   const intervals = [];
@@ -193,6 +225,8 @@ function analyze(samples, opts = {}) {
     ? (Math.abs(mean(odd) - mean(even)) / ((mean(odd) + mean(even)) / 2)) * 100 : 0;
 
   const durationSec = x.length / FS;
+  const cadence = 60 / m;
+  if (!(cadence >= 50 && cadence <= 170)) return { ok: false, reason: 'The step rhythm didn’t look like walking. Try again with the phone in a front trouser pocket, walking at your usual pace.' };
   return {
     ok: true,
     version: 1,
@@ -273,6 +307,8 @@ function synthesizeWalk(opt = {}) {
  */
 function analyzeBalance(samples, opts = {}) {
   const trim = opts.trimSeconds ?? 2;
+  const bad = recordingQuality(samples);
+  if (bad) return { ok: false, reason: bad };
   const clean = samples.filter((s) => s && isFinite(s.ax) && isFinite(s.ay) && isFinite(s.az));
   if (clean.length < 20) return { ok: false, reason: 'Not enough motion data was recorded.' };
   const times = clean.map((s) => s.t);
@@ -342,6 +378,6 @@ function synthesizeTaps(opt = {}) {
   return taps;
 }
 
-const api = { analyze, analyzeBalance, analyzeTapping, synthesizeWalk, synthesizeStand, synthesizeTaps, _internal: { preprocess, dominantPeriods, median, mean, sd } };
+const api = { analyze, analyzeBalance, analyzeTapping, synthesizeWalk, synthesizeStand, synthesizeTaps, recordingQuality, _internal: { preprocess, dominantPeriods, median, mean, sd } };
 export const Gait = api;
 export default api;

@@ -46,5 +46,23 @@ check('balance: steady stance measured', calm.ok, JSON.stringify(calm));
 check('balance: unsteady stance shows more sway', shaky.ok && shaky.swayRms > 2 * calm.swayRms, `${calm.swayRms} vs ${shaky.swayRms}`);
 check('balance: walking during balance test rejected', !Gait.analyzeBalance(Gait.synthesizeWalk({}).samples).ok);
 
+// Recording quality: bad recordings must ask for a redo, not feed the twin
+const slow = Gait.analyze(Gait.synthesizeWalk({ rate: 15 }).samples);
+check('quality: too-slow sensor rate rejected', !slow.ok && /too slowly/.test(slow.reason), slow.reason);
+const gappy = Gait.synthesizeWalk({}).samples.filter((s) => s.t < 12000 || s.t > 13500);
+const gapR = Gait.analyze(gappy);
+check('quality: recording with a pause rejected', !gapR.ok && /paused/.test(gapR.reason), gapR.reason);
+const gapBal = Gait.analyzeBalance(Gait.synthesizeStand({}).samples.filter((s) => s.t < 8000 || s.t > 9000));
+check('quality: balance with a pause rejected', !gapBal.ok && /paused/.test(gapBal.reason), gapBal.reason);
+const halfWalk = Gait.synthesizeWalk({ seconds: 14 }).samples
+  .concat(Array.from({ length: 16 * 60 }, (_, i) => ({ t: 14000 + i * 16.7, ax: 0.1, ay: 9.8, az: 0.2 })));
+const halfR = Gait.analyze(halfWalk);
+check('quality: walk that stops halfway rejected', !halfR.ok, halfR.reason || `cadence ${halfR.cadence}`);
+for (const rate of [50, 60, 100]) {
+  const r = Gait.analyze(Gait.synthesizeWalk({ rate, seed: rate }).samples);
+  check(`quality: normal walk at ${rate} Hz still accepted`, r.ok, r.reason || '');
+}
+check('quality: steady stance still accepted', Gait.analyzeBalance(Gait.synthesizeStand({ sway: 0.03 }).samples).ok);
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll checks passed');
 process.exit(failed ? 1 : 0);
