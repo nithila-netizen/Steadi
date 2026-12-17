@@ -19,6 +19,17 @@ const rw = NT.run(worse);
 check('sudden decline flagged as worse than expected', rw[2].surprise === 'worse', `z ${rw[2].surpriseZ}`);
 check('estimate rises with decline', rw[2].mean > rw[1].mean + 20, `${rw[1].mean} -> ${rw[2].mean}`);
 
+// A baseline saved before timing variation became stride-based (version 1) is not compared with a new walk.
+{
+  const oldBase = { ...walk({ cadence: 110, cv: 1.6, seed: 1 }), version: 1, stepTimeCV: 14 };
+  const newWalk = walk({ cadence: 110, cv: 1.6, seed: 2 });
+  const rv = NT.run([mk(1, 0, oldBase, stand({ sway: 0.03, seed: 1 })), mk(2, 0, newWalk, stand({ sway: 0.03, seed: 2 }))]);
+  const timing = rv[1].signals.find((g) => g.id === 'timing');
+  check('timing variation from different walk versions is not compared', timing && timing.value === null, JSON.stringify(timing));
+  const flags = Trends.compare({ gait: { ...oldBase, stepTimeCV: 1 } }, { gait: { ...newWalk, stepTimeCV: 9 } });
+  check('trend rules skip timing variation across walk versions', !flags.some((f) => f.id === 'variability'));
+}
+
 const mixed = [1, 2, 3].map((c) => mk(c, c === 3 ? 8 : 0, walk({ cadence: 110, cv: 1.6, seed: c }), stand({ sway: 0.03, seed: c })));
 const rm = NT.run(mixed);
 check('one high signal alone moves estimate less than all signals', rm[2].mean < rw[2].mean, `${rm[2].mean} vs ${rw[2].mean}`);

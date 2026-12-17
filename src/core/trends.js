@@ -6,6 +6,9 @@
  * not validated clinical cut-offs.
  */
 
+// Walk results from different gait.js versions measure timing variation differently.
+function sameWalkMethod(a, b) { return (a.version || 1) === (b.version || 1); }
+
 const SYMPTOMS = [
   { key: 'feetNumb', label: 'numbness or tingling in the feet' },
   { key: 'handsNumb', label: 'numbness or tingling in the hands' },
@@ -32,7 +35,7 @@ function compare(base, cur) {
     if (dr <= -0.2) flags.push({ id: 'regularity', level: 'notable', text: `Steps are much less even than at baseline (regularity ${g0.stepRegularity} → ${g1.stepRegularity}).` });
     else if (dr <= -0.1) flags.push({ id: 'regularity', level: 'watch', text: `Steps are less even than at baseline (regularity ${g0.stepRegularity} → ${g1.stepRegularity}).` });
 
-    const dv = g1.stepTimeCV - g0.stepTimeCV;
+    const dv = sameWalkMethod(g0, g1) ? g1.stepTimeCV - g0.stepTimeCV : 0;
     if (dv >= 3) flags.push({ id: 'variability', level: 'notable', text: `Step timing varies much more than at baseline (${g0.stepTimeCV}% → ${g1.stepTimeCV}%).` });
     else if (dv >= 1.5) flags.push({ id: 'variability', level: 'watch', text: `Step timing varies more than at baseline (${g0.stepTimeCV}% → ${g1.stepTimeCV}%).` });
 
