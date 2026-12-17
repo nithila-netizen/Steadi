@@ -16,6 +16,9 @@
     "test": "node test/gait.test.js && node test/twin.test.js && node test/scans.test.js && node test/glossary.test.js && node test/gemma.test.js && node test/checkin-source.test.js && node test/checkin-confirmation.test.js && node test/report-format.test.js && node test/sensors.test.js && node test/schedule.test.js"
   },
   "dependencies": {
+    "@fontsource/dm-mono": "^5.3.1",
+    "@fontsource/instrument-sans": "^5.3.1",
+    "@fontsource/schibsted-grotesk": "^5.3.1",
     "@supabase/supabase-js": "^2.45.4",
     "react": "18.3.1",
     "react-dom": "18.3.1"

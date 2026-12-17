@@ -63,10 +63,10 @@ function TwinSpark({ twin }) {
 /* ---------- Overview: rings per ability, and a cycle-by-cycle story ---------- */
 // Which twin signals belong to which ability. Each signal is 0 (same as the first check-in) to 100.
 const AREAS = [
-  { id: 'walking', name: 'Walking', what: 'pace, step timing, evenness', signals: ['pace', 'timing', 'evenness'], color: '#4A74A8' },
-  { id: 'balance', name: 'Balance', what: 'standing still, eyes open and closed', signals: ['sway', 'romberg'], color: '#6B7D45' },
-  { id: 'hands', name: 'Hands', what: 'tapping speed, buttons and zips', signals: ['tapping', 'hands-fine'], color: '#8FA8C8' },
-  { id: 'symptoms', name: 'Symptoms', what: 'numbness, tingling, pain you rated', signals: ['feet', 'hands'], color: '#A3AE7E' },
+  { id: 'walking', name: 'Walking', what: 'pace, step timing, evenness', signals: ['pace', 'timing', 'evenness'], color: '#007948' },
+  { id: 'balance', name: 'Balance', what: 'standing still, eyes open and closed', signals: ['sway', 'romberg'], color: '#2E6A8A' },
+  { id: 'hands', name: 'Hands', what: 'tapping speed, buttons and zips', signals: ['tapping', 'hands-fine'], color: '#6799B7' },
+  { id: 'symptoms', name: 'Symptoms', what: 'numbness, tingling, pain you rated', signals: ['feet', 'hands'], color: '#957256' },
 ];
 const ringWord = (f) => (f >= 80 ? 'Close to your start' : f >= 50 ? 'Some change' : f >= 25 ? 'More change' : 'The most change');
 // Concentric rings (outer = walking), with a legend beside them. A full ring is the first check-in.
@@ -436,11 +436,11 @@ export default function Report({ go }) {
       <article className="sheet">
         <section className="rp-hero" aria-label="Report summary">
           <div className="rp-main">
-            <p className="mono ed-kicker">Report · prepared {fmtDate(last.date)}</p>
             <h1>For your oncologist{fullRange ? `, before cycle ${last.cycle + 1}` : ''}.</h1>
+            <p className="mono rp-prepared">Prepared {fmtDate(last.date)}</p>
             <div className="rp-pills">
-              <span className="pill-field">Patient<b>{user.name}{user.mode === 'demo' ? ' · demo' : ''}</b></span>
-              <span className="pill-field">Check-ins<b>{checkins.length}, cycles {first.cycle}–{last.cycle}</b></span>
+              <span className="pill-field">Patient<b>{user.name}{user.mode === 'demo' ? ' (demo)' : ''}</b></span>
+              <span className="pill-field">Check-ins<b>{checkins.length}, cycles {first.cycle} to {last.cycle}</b></span>
               {allCheckins.length > 1 ? <span className="pill-field no-print">From
                 <select aria-label="From" value={from} onChange={(e) => setRange([+e.target.value, Math.max(+e.target.value, to)])}>{allCheckins.map((c, k) => <option key={c.id} value={k}>C{c.cycle}, {fmtDate(c.date)}</option>)}</select>
                 to
@@ -460,7 +460,7 @@ export default function Report({ go }) {
             {copied && <p className="fine" role="status">{copied}</p>}
           </div>
           <div className="rp-rings">
-            <p className="mono ed-kicker">Since the first check-in</p>
+            <h2>Since the first check-in</h2>
             <Rings step={step} start={personalFirst} />
             <button type="button" className="linkish ring-help no-print" aria-expanded={showRingHelp} aria-controls="ring-help" onClick={() => setShowRingHelp(!showRingHelp)}>{showRingHelp ? 'Hide' : 'What do the rings mean?'}</button>
           </div>
@@ -477,9 +477,8 @@ export default function Report({ go }) {
 
         <section className="rep-panel rep-detail" aria-labelledby="detail-h">
         <div className="detail-head">
-          <p className="opt-tag">Only if you want to</p>
           <h2 id="detail-h">Look through it yourself</h2>
-          <p>This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
+          <p><span className="opt-tag">Only if you want to.</span> This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
         </div>
         {demoMode
           ? <p className="notice rose" role="note">Fictional demo report. Simulated measurements are used only for the demo estimate.</p>

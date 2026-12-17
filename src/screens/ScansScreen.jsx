@@ -111,7 +111,7 @@ function ReadView({ s, onOpenImage }) {
 }
 
 /** One spot across doctors: a thin bar per doctor, labeled with their name, as long as the size they gave. */
-const READER_COLORS = ['var(--navy)', 'var(--rose)', 'var(--forest)', 'var(--ink-2)', '#8A7A55', '#6B5A8E'];
+const READER_COLORS = ['var(--navy)', 'var(--rose)', 'var(--forest)', 'var(--ink-2)', 'var(--series-4)', 'var(--series-2)'];
 const readerColor = (i) => READER_COLORS[i % READER_COLORS.length];
 function Bars({ values, reads, max }) {
   return (
@@ -288,13 +288,13 @@ export default function ScansScreen() {
         <div className="wrap wide">
           <div className="sc-head">
             <h1 id="scans-h">Scans</h1>
-            <p className="mono">Every size checked against the report’s own words</p>
+            <p className="muted">Every size checked against the report’s own words.</p>
           </div>
           <ul className="sc-stats" aria-label="At a glance">
-            <li><b>{scans.length}</b><span className="mono">reports</span></li>
-            <li><b>{data.tracks.length}</b><span className="mono">spots tracked</span></li>
-            {(() => { const ch = data.tracks.map((t) => t.changePct).filter((v) => v != null); const m = ch.length ? Math.min(...ch) : null; return m != null ? <li><b>{m > 0 ? '+' : ''}{m}%</b><span className="mono">biggest change in size</span></li> : null; })()}
-            {groups.length > 0 && <li><b>{fmtDate(groups[groups.length - 1][0].date)}</b><span className="mono">latest scan</span></li>}
+            <li><b>{scans.length}</b><span className="fine">reports</span></li>
+            <li><b>{data.tracks.length}</b><span className="fine">spots tracked</span></li>
+            {(() => { const ch = data.tracks.map((t) => t.changePct).filter((v) => v != null); const m = ch.length ? Math.min(...ch) : null; return m != null ? <li><b>{m > 0 ? '+' : ''}{m}%</b><span className="fine">biggest change in size</span></li> : null; })()}
+            {groups.length > 0 && <li><b>{fmtDate(groups[groups.length - 1][0].date)}</b><span className="fine">latest scan</span></li>}
           </ul>
           <div hidden>
           </div>

@@ -2,8 +2,8 @@
 export default function Logo({ size = 32, light = false }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="17" r="8" fill={light ? '#FFFFFF' : '#3C68A8'} />
-      <rect x="3" y="28" width="34" height="3.4" rx="1.7" fill={light ? 'rgba(255,255,255,.85)' : '#5F7A3A'} />
+      <circle cx="20" cy="17" r="8" style={{ fill: light ? 'var(--color-on-ink)' : 'var(--navy)' }} />
+      <rect x="3" y="28" width="34" height="3.4" rx="1.7" style={{ fill: light ? 'var(--color-on-ink)' : 'var(--ink-2)' }} />
     </svg>
   );
 }
