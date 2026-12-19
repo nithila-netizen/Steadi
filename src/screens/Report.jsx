@@ -450,7 +450,6 @@ export default function Report({ go }) {
             </div>
             {eva && <p className={eva.direction === 'faster' ? 'rp-eva worse' : 'rp-eva'}><b>{eva.line}</b> Expected {eva.expected} (likely {eva.expectedLow} to {eva.expectedHigh}), this cycle {eva.actual}.</p>}
             {logged.length > 0 && <div className="rp-logged"><p><b>{loggedLine}</b></p><ul>{logged.map((e) => <li key={e.id}>{fmtDate(e.date)}: {eventLabel(e)}</li>)}</ul></div>}
-            <p className="fine">{headline} Model uncertainty range {r0(step.scoreLow)} to {r0(step.scoreHigh)}. Experimental, unvalidated estimate; not a diagnosis, clinical confidence interval, or measured physical decline.</p>
             <p className="rp-note">You don’t need to read this yourself. Copy it or show it at your next appointment.</p>
             <div className="sheet-actions no-print">
               <button type="button" className="btn primary" onClick={copy}><Icon name="copy" size={16} /> Copy report text</button>
@@ -475,22 +474,21 @@ export default function Report({ go }) {
           </ul>
         </section>}
 
+        {questions.length > 0 && <section className="mgroup rp-questions" aria-label="Questions">
+          <h2>Questions for the next visit</h2>
+          <ul className="checks">{questions.map((q) => <li key={q}>{q}</li>)}</ul>
+        </section>}
+
         <section className="rep-panel rep-detail" aria-labelledby="detail-h">
-        <div className="detail-head">
-          <h2 id="detail-h">Look through it yourself</h2>
-          <p><span className="opt-tag">Only if you want to.</span> This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
-        </div>
+        <details className="quiet rep-more">
+          <summary><span id="detail-h">See every measure</span><small>The detail your care team uses. Optional.</small></summary>
         {demoMode
           ? <p className="notice rose" role="note">Fictional demo report. Simulated measurements are used only for the demo estimate.</p>
           : hasExcludedPhysicalMeasurements(checkins)
             ? <p className="notice rose" role="note">Sample, simulated, and unverified physical measurements are excluded from your personal estimate and change flags. Symptom answers are retained; excluded physical values appear as not measured in charts.</p>
             : null}
         {checkins.length > 1 ? <Explorer key={`${from}-${to}`} checkins={displayCheckins} twin={twin} tracks={tracks} /> : <p className="headline">Pick at least two check-ins to see how things changed.</p>}
-
-        {questions.length > 0 && <section className="mgroup" aria-label="Questions">
-          <h2>Questions for the next visit</h2>
-          <ul className="checks">{questions.map((q) => <li key={q}>{q}</li>)}</ul>
-        </section>}
+        </details>
 
         <section className="print-summaries" aria-label="Generated report summaries">
           <h2>Report summaries</h2>
@@ -516,6 +514,7 @@ export default function Report({ go }) {
 
         <details className="quiet summary-technical">
           <summary>Every number, for the oncology team</summary>
+          <p className="fine">{headline} Model uncertainty range {r0(step.scoreLow)} to {r0(step.scoreHigh)}. Experimental, unvalidated estimate; not a diagnosis, clinical confidence interval, or measured physical decline.</p>
           <p className="fine">Function twin: an uncalibrated Kalman filter over phone measures and symptom ratings, not nerve-specific. Experimental function score per cycle (100 = first check-in; lower = more model-estimated change), with model uncertainty range: {twin.map((t) => `C${t.cycle} ${r0(t.score)} (${r0(t.scoreLow)}–${r0(t.scoreHigh)})`).join(', ')}. Changes are marked by fixed thresholds against the patient’s own first check-in. Unvalidated smartphone measures.</p>
           <div className="table-wrap"><table className="changes-table all">
             <thead><tr><th scope="col"><span className="sr-only">Measure</span></th>{checkins.map((c) => <th key={c.id} scope="col">C{c.cycle}</th>)}</tr></thead>

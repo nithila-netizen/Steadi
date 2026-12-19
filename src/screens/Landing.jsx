@@ -53,7 +53,7 @@ export default function Landing({ go }) {
                 <Chip level="notable" />
               </div>
               <BandChart steps={twin} selected={twin.length - 1} />
-              <figcaption className="fine">Six cycles of a fictional demo patient. 100 is how they were at their first check-in. Any gray point marks a model discrepancy, not a measured decline.</figcaption>
+              <figcaption className="fine">Six cycles of a fictional demo patient. 100 is how they were at their first check-in; lower means more change in walking, balance, and hands.</figcaption>
             </figure>
           </div>
         </div>
