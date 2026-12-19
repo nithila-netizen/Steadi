@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import Icon from '../components/Icon.jsx';
-import Chip from '../components/Chip.jsx';
 import { BandChart } from '../components/Viz.jsx';
 import FunctionTwin from '../core/twin.js';
 import Trends from '../core/trends.js';
@@ -9,7 +8,7 @@ import { useStore } from '../store.jsx';
 import { fmtDate, fmtLong, greeting, today } from '../lib/format.js';
 import { checkinStatus } from '../core/schedule.js';
 import QuickLog from '../components/QuickLog.jsx';
-import { changeRow } from '../lib/changes.js';
+import { changeRow, careTeamLine } from '../lib/changes.js';
 
 export default function Home({ go }) {
   const { user, checkins, scans, schedule } = useStore();
@@ -36,6 +35,7 @@ export default function Home({ go }) {
   const notes = [...sinceLast].sort((a, b) => (b.level === 'notable') - (a.level === 'notable')).slice(0, 3)
     .map((f) => { const r = changeRow(f); return { id: f.id, label: r.label, detail: r.how || (r.was != null ? `${r.was} → ${r.now}` : '') }; });
   const worse = step?.surprise === 'worse';
+  const tell = careTeamLine(level);
   return (
     <div className="wrap wide home-ed">
       <section className="ed-hero" aria-labelledby="greet-h">
@@ -58,11 +58,11 @@ export default function Home({ go }) {
           <div className="ed-twin-chart">
             <div className="ed-twin-head">
               <h2 id="twin-sum">{checkins.length === 1 ? 'Your starting point is set.' : <>{Math.round(step.score)}<small> out of 100</small></>}</h2>
-              {level && <Chip level={level} />}
             </div>
             <p className="ed-twin-what">{checkins.length === 1
               ? 'After your next check-in, you’ll see how your walking, balance, and hands compare with today.'
               : 'Your walking, balance, and hand function. 100 is how you were at your first check-in. Lower means more change.'}</p>
+            {tell && <p className={`care-line ${tell.level}`}><span className="dot" aria-hidden="true" /><span><b>{tell.lead}</b> {tell.text}</span></p>}
             {checkins.length > 1 && <BandChart steps={twin} selected={twin.length - 1} compact />}
             {worse && <p className="ed-worse">This cycle changed more than your own pattern expected. Worth mentioning to your care team.</p>}
           </div>

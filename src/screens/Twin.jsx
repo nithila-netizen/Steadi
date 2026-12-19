@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import Chip from '../components/Chip.jsx';
 import { BandChart, Sparkline, DualTimeline } from '../components/Viz.jsx';
 import FunctionTwin from '../core/twin.js';
 import Trends from '../core/trends.js';
@@ -8,7 +7,7 @@ import Scans from '../core/scans.js';
 import { checkinsForTwin } from '../core/checkinSource.js';
 import { useStore } from '../store.jsx';
 import { fmtDate } from '../lib/format.js';
-import { changeRow, AREAS_ORDER } from '../lib/changes.js';
+import { changeRow, AREAS_ORDER, careTeamLine } from '../lib/changes.js';
 
 function tapRate(c) {
   const t = c.tapping; if (!t) return null;
@@ -113,6 +112,7 @@ export default function Twin({ go }) {
     || cur.tapping?.right?.ok || cur.tapping?.left?.ok);
 
   const eva = i > 0 ? FunctionTwin.expectedVsActual(step) : null;
+  const tell = careTeamLine(level);
   const listening = i > 0 ? FunctionTwin.disagreements(step) : null;
 
   return (
@@ -126,17 +126,18 @@ export default function Twin({ go }) {
         </div>
         <p className="tw-sub">One score for your walking, balance, and hand function. 100 is how you were at your first check-in. Lower means more change.</p>
         {eva && <p className={eva.direction === 'faster' ? 'tw-eva-line worse' : 'tw-eva-line'}>{eva.line} <span className="muted">Expected about {eva.expected}.</span></p>}
+        {tell && <p className={`care-line ${tell.level}`}><span className="dot" aria-hidden="true" /><span><b>{tell.lead}</b> {tell.text}</span></p>}
       </section>
       {sourceNotice && <p className="notice rose" role="note">{sourceNotice}</p>}
       {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">Symptoms-only check-in. Walking, balance, and hands weren’t measured this time.</p>}
       {sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only has sample measurements, so only your symptom answers count toward your score.</p>}
       <section className="tw-chart" aria-label="Your score at each cycle">
-        <div className="tw-chart-top"><h2>Your score at each cycle</h2>{level && <Chip level={level} />}</div>
+        <div className="tw-chart-top"><h2>Your score at each cycle</h2></div>
         <BandChart steps={twin} selected={i} showRange />
         <ul className="legend" aria-label="Chart key">
           <li><span className="k k-line" />Your score</li>
           <li><span className="k k-band" />Likely range</li>
-          {twin.some((s) => s.surprise === 'worse') && <li><span className="k k-worse" />Changed more than expected</li>}
+          {twin.some((s) => s.surprise === 'worse') && <li><span className="k k-worse" />Red point: changed more than your own pattern expected</li>}
         </ul>
         {checkins.length > 1 && <div className="beads" role="tablist" aria-label="Choose a check-in">
           {checkins.map((c, k) => (

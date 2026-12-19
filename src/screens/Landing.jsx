@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import Icon from '../components/Icon.jsx';
 import { BandChart } from '../components/Viz.jsx';
-import Chip from '../components/Chip.jsx';
 import FeatureArt from '../components/FeatureArt.jsx';
 import { buildDemoCheckins } from '../core/demo.js';
 import FunctionTwin from '../core/twin.js';
@@ -50,7 +49,6 @@ export default function Landing({ go }) {
                   <div className="fine">Demo patient, cycle 6</div>
                   <div className="score-row"><span className="score">{Math.round(last.score)}</span><span className="muted">of 100, function score</span></div>
                 </div>
-                <Chip level="notable" />
               </div>
               <BandChart steps={twin} selected={twin.length - 1} />
               <figcaption className="fine">Six cycles of a fictional demo patient. 100 is how they were at their first check-in; lower means more change in walking, balance, and hands.</figcaption>

@@ -22,3 +22,11 @@ export function changeRow(f) {
   return { area: AREA_OF[f.id] || 'Other', label: LABEL[f.id] || how, how, was: range ? range[1] : base ? base[1] : null, now: range ? range[2].replace(/ eyes-open sway$/, '') : f.id === 'hesitations' ? t.match(/^(\d+)/)[1] : null };
 }
 export const AREAS_ORDER = ['Walking', 'Balance', 'Hands', 'Symptoms', 'Other'];
+
+// A plain sentence for the overall Trends level, so "tell your care team" reads as a statement
+// about this person's changes and never as a chart key.
+export function careTeamLine(level) {
+  if (level === 'notable') return { level, lead: 'Mention this at your next visit.', text: 'Some changes since your first check-in are big enough to tell your care team about.' };
+  if (level === 'watch') return { level, lead: 'Worth mentioning.', text: 'A few small changes since your first check-in could be worth bringing up at your next visit.' };
+  return null;
+}

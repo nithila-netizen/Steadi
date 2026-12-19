@@ -1520,3 +1520,8 @@ details.chg-group { padding: 0; }
 .rep-more > summary::before { content: '▸'; grid-row: 1 / 3; color: var(--ink-2); }
 .rep-more[open] > summary::before { content: '▾'; }
 .rep-more > summary span { font-size: 1.1rem; }
+.care-line { display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; text-align: left; max-width: 52ch; color: var(--ink); background: var(--tint); font-size: 0.95rem; }
+.care-line .dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; margin-top: 0.5em; }
+.care-line.notable .dot { background: var(--red); }
+.care-line.watch .dot { background: var(--rose); }
+.tw-hero .care-line { margin: 16px auto 0; }
