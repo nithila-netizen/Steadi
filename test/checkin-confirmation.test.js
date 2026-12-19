@@ -5,17 +5,17 @@ const checks = [
   [
     'confirmation uses the saved check-in count for a baseline',
     confirmationMessage(1, 0),
-    'This is your baseline. Check in again before your next infusion and your twin will start showing changes.',
+    'This is your starting point. Check in again before your next infusion to see what changes.',
   ],
   [
     'confirmation handles singular recorded change',
     confirmationMessage(2, 1),
-    'Compared with your first check-in, 1 thing has changed. Your twin shows the details.',
+    'Some things have changed since your first check-in. Your results show what.',
   ],
   [
     'confirmation handles multiple recorded changes',
     confirmationMessage(2, 2),
-    'Compared with your first check-in, 2 things have changed. Your twin shows the details.',
+    'Some things have changed since your first check-in. Your results show what.',
   ],
   [
     'confirmation does not claim change without recorded flags',

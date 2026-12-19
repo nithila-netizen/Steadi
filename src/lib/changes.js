@@ -1,3 +1,4 @@
+import { fmtDate } from './format.js';
 // Turns a Trends.compare flag into a short, patient-readable row: what it is, how it changed, before and now.
 // "What changed" grouped by area, one tidy row per change: what it is, how it changed, before → now.
 export const AREA_OF = { cadence: 'Walking', regularity: 'Walking', variability: 'Walking', hesitations: 'Walking', sway: 'Balance', romberg: 'Balance', falls: 'Balance', 'tap-right': 'Hands', 'tap-left': 'Hands', buttons: 'Hands' };
@@ -23,10 +24,49 @@ export function changeRow(f) {
 }
 export const AREAS_ORDER = ['Walking', 'Balance', 'Hands', 'Symptoms', 'Other'];
 
-// A plain sentence for the overall Trends level, so "tell your care team" reads as a statement
-// about this person's changes and never as a chart key.
-export function careTeamLine(level) {
-  if (level === 'notable') return { level, lead: 'Mention this at your next visit.', text: 'Some changes since your first check-in are big enough to tell your care team about.' };
-  if (level === 'watch') return { level, lead: 'Worth mentioning.', text: 'A few small changes since your first check-in could be worth bringing up at your next visit.' };
-  return null;
+// Short phrase for one change, used in the "bring this up" list. Always says what changed, with numbers.
+const SYMPTOM_PHRASE = { 'numbness or tingling in the feet': 'numbness or tingling in your feet', 'numbness or tingling in the hands': 'numbness or tingling in your hands', 'burning or pain in the feet': 'burning or pain in your feet' };
+export function shortPhrase(f) {
+  const t = f.text;
+  let m;
+  if ((m = t.match(/Reports (.+) at (\d+)\/10 \(baseline (\d+)\/10\)/))) return `${SYMPTOM_PHRASE[m[1]] || m[1]} went from ${m[3]} to ${m[2]} out of 10`;
+  if (f.id === 'cadence' && (m = t.match(/(\d+)% slower.*?\((\d+) → (\d+)/))) return `walking ${m[1]}% slower (${m[2]} → ${m[3]} steps a minute)`;
+  if (f.id === 'hesitations' && (m = t.match(/^(\d+) pause/))) return `${m[1]} pause${+m[1] > 1 ? 's' : ''} during the walk (none at first)`.replace('(none at first)', /baseline: 0\)/.test(t) ? '(none at first)' : '');
+  if (f.id === 'regularity') return 'steps less even';
+  if (f.id === 'variability') return 'step timing less steady';
+  if (f.id === 'sway') return (m = t.match(/([\d.]+)×/)) ? `${m[1]} times more sway standing still` : 'more sway standing still';
+  if (f.id === 'romberg') return 'much more sway with eyes closed';
+  if ((f.id === 'tap-right' || f.id === 'tap-left') && (m = t.match(/(\d+)% slower/))) return `${f.id === 'tap-right' ? 'right' : 'left'}-hand tapping ${m[1]}% slower`;
+  if (f.id === 'buttons') return 'new trouble with buttons, zips, or small objects';
+  if (f.id === 'falls') return /near-fall/.test(t) ? 'a near-fall since your last check-in' : 'a fall since your last check-in';
+  return t.replace(/\.$/, '');
+}
+
+const BRING_ORDER = ['Symptoms', 'Walking', 'Balance', 'Hands', 'Other'];
+const AREA_TITLE = { Symptoms: 'Numbness and pain', Walking: 'Walking', Balance: 'Balance', Hands: 'Hands', Other: 'Other' };
+/**
+ * What a patient should bring up at their next appointment, one line per area, each with the
+ * actual change. Only the larger ("notable") changes since the first check-in, a score that
+ * dropped faster than the person's own pattern, and falls they logged.
+ */
+export function bringUpItems({ flags = [], step = null, prevStep = null, events = [] }) {
+  const out = [];
+  if (step && step.surprise === 'worse' && prevStep) {
+    const text = `Dropped more than your earlier cycles predicted (${Math.round(prevStep.score)} → ${Math.round(step.score)})`;
+    out.push({ key: 'score', title: 'Your score', points: [text], text });
+  }
+  const notable = flags.filter((f) => f.level === 'notable');
+  for (const area of BRING_ORDER) {
+    const fs = notable.filter((f) => (changeRow(f).area || 'Other') === area);
+    if (fs.length) {
+      const points = fs.map(shortPhrase).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+      out.push({ key: area, title: AREA_TITLE[area], points, text: points.join('; ') });
+    }
+  }
+  const falls = events.filter((e) => e.kind === 'fall' || e.kind === 'near');
+  if (falls.length && !notable.some((f) => f.id === 'falls')) {
+    const points = falls.map((e) => `${e.kind === 'fall' ? 'You fell' : 'You nearly fell'} on ${fmtDate(e.date)}`);
+    out.push({ key: 'logged', title: 'Falls', points, text: points.join('; ') });
+  }
+  return out;
 }

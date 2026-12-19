@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Chip from '../components/Chip.jsx';
-import { SpotChart } from '../components/Viz.jsx';
 import Scans from '../core/scans.js';
 import { useStore } from '../store.jsx';
 import { useConfirm } from '../components/Confirm.jsx';
@@ -158,10 +157,10 @@ function CompareView({ reads }) {
         </div>
       <p className="fine cmp-note">Each color is one doctor. Bars that end in the same place mean they agree. A few millimeters apart is common; bigger gaps are worth asking about.</p>
 
-      <div className="also">
-        <div className="also-row"><span className="also-k">New finding mentioned</span>{cmp.newFinding.map((v, i) => <span key={i}><small>{reads[i].reader}</small>{v ? 'Yes' : 'No'}</span>)}</div>
-        <div className="also-row"><span className="also-k">Overall, compared with the last scan</span>{cmp.change.map((v, i) => <span key={i}><small>{reads[i].reader}</small>{SHORT[v] || v}</span>)}</div>
-      </div>
+      <ul className="also-plain">
+        <li>New finding: {cmp.newFinding.map((v, i) => `${reads[i].reader} ${v ? 'mentions one' : 'mentions none'}`).join('; ')}.</li>
+        <li>Compared with the last scan: {cmp.change.map((v, i) => `${reads[i].reader} says ${(SHORT[v] || v).toLowerCase()}`).join('; ')}.</li>
+      </ul>
 
       {o && <div className="explain">
         <p>{o.summary}</p>
@@ -273,7 +272,6 @@ export default function ScansScreen() {
   const groups = useMemo(() => Scans.groupOpinions(scans), [scans]);
   const data = useMemo(() => Scans.lesionTracks(scans), [scans]);
   const [sel, setSel] = useState(groups.length - 1);
-  const [focus, setFocus] = useState(null);
   const [adding, setAdding] = useState(false);
   const [img, setImg] = useState(null);
   const dlg = useRef(null);
@@ -288,62 +286,40 @@ export default function ScansScreen() {
         <div className="wrap wide">
           <div className="sc-head">
             <h1 id="scans-h">Scans</h1>
-            <p className="muted">Every size checked against the report’s own words.</p>
+            <p className="muted">Add your radiology reports to see each measured spot, scan after scan.</p>
           </div>
-          <ul className="sc-stats" aria-label="At a glance">
-            <li><b>{scans.length}</b><span className="fine">reports</span></li>
-            <li><b>{data.tracks.length}</b><span className="fine">spots tracked</span></li>
-            {(() => { const ch = data.tracks.map((t) => t.changePct).filter((v) => v != null); const m = ch.length ? Math.min(...ch) : null; return m != null ? <li><b>{m > 0 ? '+' : ''}{m}%</b><span className="fine">biggest change in size</span></li> : null; })()}
-            {groups.length > 0 && <li><b>{fmtDate(groups[groups.length - 1][0].date)}</b><span className="fine">latest scan</span></li>}
-          </ul>
-          <div hidden>
-          </div>
-          {scans.length ? <div className="sc-room">
-            <div className="lightbox"><SpotChart data={data} selected={i} focus={focus} onPick={setSel} onFocus={setFocus} /></div>
-            <p className="lightbox-hint">Tap a line to follow one spot. Tap a date to open that scan.</p>
-            <div className="film" role="tablist" aria-label="Choose a scan date">
-              {groups.map((gr, k) => {
-                const ex = gr[0].extracted;
-                return (
-                  <button key={gr[0].id} type="button" role="tab" aria-selected={k === i} className={`frame ${CHG_LEVEL[ex.change] || ''}`} onClick={() => setSel(k)}>
-                    <b>{fmtDate(gr[0].date)}</b>
-                    <span>{gr[0].kind}, {SHORT[ex.change] || 'Read'}</span>
-                    {gr.length > 1 && <em>{gr.length} reads</em>}
-                  </button>
-                );
-              })}
-            </div>
+          {scans.length ? <div className="sc-top">
+            <button type="button" className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add a report</button>
           </div> : (
             <div className="reading-empty">
-              <p>Add a report and you’ll see each measured spot here, scan after scan. If you got a second opinion, add both and they’re compared line by line.</p>
-              <button type="button" className="btn light" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add your first report</button>
+              <p>Add a report and you’ll see each measured spot here, scan after scan. If you got a second opinion, add both and they’re compared side by side.</p>
+              <button type="button" className="btn primary" onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add your first report</button>
             </div>
           )}
+          {data.tracks.length > 0 && <section className="spot-sum" aria-labelledby="spots-h">
+            <h2 id="spots-h">Each spot, first scan to latest</h2>
+            <ul>
+              {data.tracks.map((t, k) => (
+                <li key={k}>
+                  <span className="name">{t.location[0].toUpperCase() + t.location.slice(1)}</span>
+                  <span className="nums">{t.changePct == null ? <>{t.last} mm <small>first seen {fmtDate(data.dates[t.points.findIndex(Boolean)])}</small></> : <>{t.first} → {t.last} mm <small className={t.changePct < 0 ? 'down' : t.changePct > 0 ? 'up' : ''}>{t.changePct < 0 ? `${-t.changePct}% smaller` : t.changePct > 0 ? `${t.changePct}% larger` : 'same size'}</small></>}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="fine">Sizes come straight from the reports. Only your care team can say what a change means.</p>
+          </section>}
+          {groups.length > 1 && <div className="scan-pick" role="tablist" aria-label="Choose a scan">
+            {groups.map((gr, k) => <button key={gr[0].id} type="button" role="tab" aria-selected={k === i} onClick={() => setSel(k)}>{gr[0].kind}, {fmtDate(gr[0].date)}</button>)}
+          </div>}
         </div>
       </section>
 
       {g && (
         <div className="wrap wide scan-body">
           <ScanDetail group={g} onOpenImage={open} />
-          <aside className="spot-list" aria-labelledby="spots-h">
-            <h3 id="spots-h">Spots</h3>
-            <p className="fine">Tap one to follow it on the chart.</p>
-            <ul>
-              {data.tracks.map((t, k) => (
-                <li key={k}>
-                  <button type="button" aria-pressed={focus === k} onClick={() => setFocus(focus === k ? null : k)}>
-                    <span className="name">{t.location}</span>
-                    <span className="nums">{t.changePct == null ? <>{t.last} mm <small>first seen {fmtDate(data.dates[t.points.findIndex(Boolean)])}</small></> : <>{t.first} → {t.last} mm <small className={t.changePct < 0 ? 'down' : t.changePct > 0 ? 'up' : ''}>{signed(t.changePct)}</small></>}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="fine">Sizes come straight from the reports. Only your care team can say what a change means.</p>
-          </aside>
         </div>
       )}
 
-      {scans.length > 0 && <button type="button" className="fab" onClick={() => setAdding(true)}><Icon name="plus" size={20} stroke={2.4} /> Add report</button>}
       <Sheet open={adding} onClose={() => setAdding(false)}>
         <AddScan onCancel={() => setAdding(false)} onDone={() => { setAdding(false); setSel(Infinity); }} />
       </Sheet>

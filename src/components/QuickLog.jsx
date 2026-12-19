@@ -9,7 +9,7 @@ import { fmtDate, today } from '../lib/format.js';
 const QUICK = [
   { kind: 'fall', label: 'I fell' },
   { kind: 'near', label: 'I nearly fell' },
-  { kind: 'dropped', label: 'I dropped or fumbled something' },
+  { kind: 'dropped', label: 'I dropped something' },
 ];
 
 export default function QuickLog({ sinceDate }) {
@@ -22,17 +22,17 @@ export default function QuickLog({ sinceDate }) {
   async function log(kind, text) {
     const e = { id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, date: today(), kind };
     if (text) e.note = text.slice(0, 200);
-    try { await addEvent(e); setMsg(kind === 'other' ? 'Your note is logged. It will be in your next report.' : `Logged: ${EVENT_KINDS[kind]}. It will be in your next report.`); }
+    try { await addEvent(e); setMsg(kind === 'other' ? 'Noted. It’s on the page for your care team.' : `Noted: ${EVENT_KINDS[kind]}. It’s on the page for your care team.`); }
     catch (err) { setMsg(err.message); }
   }
 
   return (
     <section className="qlog" aria-labelledby="qlog-h">
-      <h2 id="qlog-h">Anything happen since your last check-in?</h2>
-      <p className="muted">Log it now so you don’t have to remember it at your appointment.</p>
+      <h2 id="qlog-h">Did something happen?</h2>
+      <p className="muted">Tap to note it. It goes on the page for your care team.</p>
       <div className="qlog-buttons">
         {QUICK.map((q) => <button key={q.kind} type="button" className="btn" onClick={() => log(q.kind)}>{q.label}</button>)}
-        <button type="button" className="btn ghost" aria-expanded={noteOpen} onClick={() => setNoteOpen(!noteOpen)}>Something else</button>
+        <button type="button" className="btn ghost" aria-expanded={noteOpen} onClick={() => setNoteOpen(!noteOpen)}>Something else…</button>
       </div>
       {noteOpen && (
         <form className="qlog-note" onSubmit={(e) => { e.preventDefault(); if (note.trim()) { log('other', note.trim()); setNote(''); setNoteOpen(false); } }}>

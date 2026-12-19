@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Icon from '../components/Icon.jsx';
 import { BandChart, Sparkline, DualTimeline } from '../components/Viz.jsx';
 import FunctionTwin from '../core/twin.js';
@@ -6,8 +6,9 @@ import Trends from '../core/trends.js';
 import Scans from '../core/scans.js';
 import { checkinsForTwin } from '../core/checkinSource.js';
 import { useStore } from '../store.jsx';
-import { fmtDate } from '../lib/format.js';
-import { changeRow, AREAS_ORDER, careTeamLine } from '../lib/changes.js';
+import { changeRow, AREAS_ORDER, bringUpItems } from '../lib/changes.js';
+import { eventsSince } from '../core/schedule.js';
+import BringUp from '../components/BringUp.jsx';
 
 function tapRate(c) {
   const t = c.tapping; if (!t) return null;
@@ -72,10 +73,8 @@ function sourceDescription(checkin) {
 }
 
 export default function Twin({ go }) {
-  const { checkins, scans, user } = useStore();
+  const { checkins, scans, user, events } = useStore();
   const demoMode = user?.mode === 'demo';
-  const [sel, setSel] = useState(checkins.length - 1);
-  useEffect(() => { setSel(checkins.length - 1); }, [checkins.length]);
   const twinInputs = useMemo(
     () => checkinsForTwin(checkins, demoMode),
     [checkins, demoMode],
@@ -86,18 +85,17 @@ export default function Twin({ go }) {
   if (!checkins.length) {
     return (
       <div className="wrap">
-        <h1>Your function twin</h1>
-        <div className="card"><p>Your twin appears after your first check-in. It takes about two minutes.</p>
+        <h1>Your results</h1>
+        <div className="card"><p>Your results appear after your first check-in. It takes about two minutes.</p>
           <div className="actions" style={{ marginBottom: 0 }}><button type="button" className="btn primary" onClick={() => go('checkin')}>Start my first check-in <Icon name="arrowRight" size={18} /></button></div></div>
       </div>
     );
   }
-  const i = Math.min(sel, checkins.length - 1);
+  const i = checkins.length - 1;
   const base = checkins[0], cur = checkins[i], step = twin[i];
   const personalBase = twinInputs[0] || base;
   const personalCur = twinInputs[i] || cur;
   const flags = Trends.compare(personalBase, personalCur);
-  const level = i === 0 || !flags.length ? null : Trends.overall(flags);
   const sourceNotes = checkins
     .map((c) => ({ cycle: c.cycle, source: sourceKind(c), description: sourceDescription(c) }))
     .filter((c, index) => c.source !== 'sensor'
@@ -111,52 +109,38 @@ export default function Twin({ go }) {
   const sampleOnlyPhysical = symptomsOnly && (cur.gait?.ok || cur.balance?.ok || cur.balanceClosed?.ok
     || cur.tapping?.right?.ok || cur.tapping?.left?.ok);
 
-  const eva = i > 0 ? FunctionTwin.expectedVsActual(step) : null;
-  const tell = careTeamLine(level);
+  const items = bringUpItems({ flags, step, prevStep: twin[i - 1], events: eventsSince(events, cur.date) });
   const listening = i > 0 ? FunctionTwin.disagreements(step) : null;
 
   return (
     <div className="wrap wide page-ed tw-page">
       <section className="tw-hero" aria-labelledby="twin-h">
-        <h1 id="twin-h">Your function twin</h1>
-        <p className="mono tw-k">Cycle {cur.cycle}, {fmtDate(cur.date)}</p>
+        <h1 id="twin-h">Your score</h1>
         <div className="tw-score">
           <b>{Math.round(step.score)}</b>
-          <span>out of 100<em>{i === 0 ? 'your starting point' : `likely ${Math.round(step.scoreLow)} to ${Math.round(step.scoreHigh)}`}</em></span>
+          <span>out of 100</span>
         </div>
-        <p className="tw-sub">One score for your walking, balance, and hand function. 100 is how you were at your first check-in. Lower means more change.</p>
-        {eva && <p className={eva.direction === 'faster' ? 'tw-eva-line worse' : 'tw-eva-line'}>{eva.line} <span className="muted">Expected about {eva.expected}.</span></p>}
-        {tell && <p className={`care-line ${tell.level}`}><span className="dot" aria-hidden="true" /><span><b>{tell.lead}</b> {tell.text}</span></p>}
+        <p className="tw-sub">{i === 0
+          ? 'This is your starting point. Your next check-in will be compared with it.'
+          : '100 is how your walking, balance, and hands were at your first check-in. A lower score means more change.'}</p>
       </section>
       {sourceNotice && <p className="notice rose" role="note">{sourceNotice}</p>}
-      {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">Symptoms-only check-in. Walking, balance, and hands weren’t measured this time.</p>}
-      {sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only has sample measurements, so only your symptom answers count toward your score.</p>}
-      <section className="tw-chart" aria-label="Your score at each cycle">
-        <div className="tw-chart-top"><h2>Your score at each cycle</h2></div>
-        <BandChart steps={twin} selected={i} showRange />
-        <ul className="legend" aria-label="Chart key">
-          <li><span className="k k-line" />Your score</li>
-          <li><span className="k k-band" />Likely range</li>
-          {twin.some((s) => s.surprise === 'worse') && <li><span className="k k-worse" />Red point: changed more than your own pattern expected</li>}
-        </ul>
-        {checkins.length > 1 && <div className="beads" role="tablist" aria-label="Choose a check-in">
-          {checkins.map((c, k) => (
-            <button key={c.id} type="button" role="tab" aria-selected={k === i} className="bead" onClick={() => setSel(k)} aria-label={`Cycle ${c.cycle}, ${fmtDate(c.date)}`}>C{c.cycle}<small>{fmtDate(c.date)}</small></button>
-          ))}
-        </div>}
-      </section>
+      {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only had your answers. Walking, balance, and hands weren’t measured.</p>}
+      {sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only has sample measurements, so only your answers count toward your score.</p>}
+
+      <BringUp items={items} go={go} />
+
+      {i > 0 && <section className="tw-chart" aria-label="Your score at each check-in">
+        <h2>Your score at each check-in</h2>
+        <BandChart steps={twin} selected={i} />
+      </section>}
       <div className="page-ed-body">
 
       {i > 0 && <>
-        <h2>What changed since your first check-in</h2>
-        {flags.length ? <><p className="muted chg-intro">Tap an area to see the numbers.</p><ChangeList flags={flags} /></>
+        <h2>Everything that changed</h2>
+        {flags.length ? <><p className="muted chg-intro">Compared with your first check-in. Tap an area to see the numbers.</p><ChangeList flags={flags} /></>
           : <p className="muted">Nothing changed enough to point out.</p>}
       </>}
-      {i === 0 && <p className="muted">{checkins.length === 1 ? 'This is your starting point. Your next check-in will be compared with it.' : 'This is your starting point. Pick a later cycle to see what changed.'}</p>}
-
-      <div className="actions">
-        <button type="button" className="btn primary" onClick={() => go('report')}><Icon name="report" size={18} /> Share with my care team</button>
-      </div>
 
       <h2>More detail</h2>
       <details className="more tw-more">
@@ -176,20 +160,20 @@ export default function Twin({ go }) {
       </div>
       </details>
 
-      <details className="more tw-more">
-      <summary>Your scans and your function, side by side</summary>
+      {scans.length > 0 && <details className="more tw-more">
+      <summary>Your scans and your score, side by side</summary>
       <section className="card">
-        <p className="muted" style={{ marginTop: 0 }}>Tumor sizes come from your radiology reports. When two doctors read the same scan, the shaded bar shows the range between them. The app never weighs one against the other: that’s a conversation for you and your oncologist.</p>
+        <p className="muted" style={{ marginTop: 0 }}>Tumor sizes come from your radiology reports. When two doctors read the same scan, the shaded bar shows the range between them.</p>
         <DualTimeline tumor={tumor} twin={twin} />
-        <div className="actions" style={{ marginBottom: 0 }}><button type="button" className="btn rose" onClick={() => go('scans')}><Icon name="scan" size={18} /> {scans.length ? 'View scan reports' : 'Add a scan report'}</button></div>
       </section>
-      </details>
+      </details>}
 
       <details className="more tw-more">
-        <summary>How the twin works</summary>
-        <p>Each test on its own is noisy. The twin combines your walking, balance, tapping, and symptom answers, trusts the steadier ones more, and gives one score. 100 is how you were at your first check-in.</p>
+        <summary>How the score works</summary>
+        <p>Steadi calls this your function twin. Each test on its own is noisy, so the twin combines your walking, balance, tapping, and symptom answers, trusts the steadier ones more, and gives one score. 100 is how you were at your first check-in.</p>
+        <p>After a few cycles it learns your own pattern. If your score drops faster than that pattern, it shows up under “Bring this up at your next appointment”.</p>
         {i > 0 && <>
-          <p className="muted">{listening || ''} The bar shows each signal; the tick is the twin’s combined score. “Counts” is how much each signal contributes.</p>
+          <p className="muted">{listening || ''} The bar shows each signal; the tick is the combined score. “Counts” is how much each signal adds.</p>
           <div className="card drivers">
             {step.signals.map((g) => {
               const v = g.score == null ? null : Math.max(0, Math.min(100, g.score));
@@ -202,9 +186,9 @@ export default function Twin({ go }) {
               );
             })}
           </div>
+          <p className="fine">The twin is unsure by a few points: this time your score is likely between {Math.round(step.scoreLow)} and {Math.round(step.scoreHigh)}.</p>
         </>}
-        <p>Under the hood it is an experimental state-space model (a Kalman filter). It assumes each chemo cycle may bring a little change, compares that expectation with your signals, and learns your own pattern after a few cycles. The likely range is the model’s uncertainty, not a clinical confidence interval.</p>
-        <p>It estimates function, not your nerves directly. Changes can come from nerve side effects, tiredness, anemia, pain, or other causes. Its settings aren’t clinically calibrated, it doesn’t predict your future, and it isn’t a diagnosis.</p>
+        <p className="fine">Under the hood it is an experimental state-space model (a Kalman filter). It estimates function, not your nerves directly. Changes can come from nerve side effects, tiredness, anemia, pain, or other causes. Its settings aren’t clinically calibrated, it doesn’t predict your future, and it isn’t a diagnosis.</p>
       </details>
       </div>
     </div>

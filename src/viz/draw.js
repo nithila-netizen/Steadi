@@ -166,7 +166,6 @@ function txt(parent, x, y, s, attrs = {}) {
 // Built to read at a glance: one line, the score written on every point, a dashed
 // "Your start" line at 100, and nothing else unless asked for.
 // opts: { selected, showRange (soft likely-range band), compact (shorter, for Home) }
-// A red point marks a cycle that changed more than the person's own pattern expected.
 function bandChart(svg, steps, selected, opts = {}) {
   svg.innerHTML = '';
   const n = steps.length;
@@ -179,7 +178,7 @@ function bandChart(svg, steps, selected, opts = {}) {
   const bottom = lowest >= 60 ? 40 : 0;
   const x = (i) => (n === 1 ? W / 2 : L + 26 + (i / (n - 1)) * (W - L - R - 52));
   const y = (v) => T + (1 - (Math.max(bottom, Math.min(100, v)) - bottom) / (100 - bottom)) * (H - T - B);
-  const navy = css('--navy'), ink = css('--ink'), ink2 = css('--ink-2'), red = css('--red');
+  const navy = css('--navy'), ink = css('--ink'), ink2 = css('--ink-2');
   // "Your start" reference line at 100.
   el('line', { x1: L, x2: W - R, y1: y(100), y2: y(100), stroke: ink2, 'stroke-width': 1.5, 'stroke-dasharray': '5 5', opacity: 0.55 }, svg);
   txt(svg, W - R, y(100) - 22, 'Your start = 100', { 'text-anchor': 'end', 'font-size': 14, fill: ink2 });
@@ -192,12 +191,12 @@ function bandChart(svg, steps, selected, opts = {}) {
   if (n > 1) el('polyline', { points: steps.map((s, i) => `${x(i)},${y(s.score)}`).join(' '), fill: 'none', stroke: navy, 'stroke-width': 3.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
   const many = n > 8;
   steps.forEach((s, i) => {
-    const sel = i === selected, last = i === n - 1, worse = s.surprise === 'worse';
-    const c = worse ? red : navy;
+    const sel = i === selected, last = i === n - 1;
+    const c = navy;
     if (sel) el('circle', { cx: x(i), cy: y(s.score), r: 12, fill: c, opacity: 0.16 }, svg);
-    el('circle', { cx: x(i), cy: y(s.score), r: sel ? 7 : 5.5, fill: sel || worse ? c : css('--surface'), stroke: c, 'stroke-width': 3 }, svg);
+    el('circle', { cx: x(i), cy: y(s.score), r: sel ? 7 : 5.5, fill: sel ? c : css('--surface'), stroke: c, 'stroke-width': 3 }, svg);
     if (!many || sel || last || i === 0) {
-      txt(svg, x(i), y(s.score) - 16, Math.round(s.score), { 'text-anchor': 'middle', 'font-size': sel ? 19 : 16, 'font-weight': sel ? 700 : 600, fill: worse ? red : sel ? ink : ink2 });
+      txt(svg, x(i), y(s.score) - 16, Math.round(s.score), { 'text-anchor': 'middle', 'font-size': sel ? 19 : 16, 'font-weight': sel ? 700 : 600, fill: sel ? ink : ink2 });
     }
     const label = i === 0 && !many ? `Cycle ${s.cycle}` : String(s.cycle);
     if (!many || sel || last || i === 0) txt(svg, x(i), H - 12, label, { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': sel ? 700 : 400, fill: sel ? ink : ink2 });

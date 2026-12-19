@@ -8,7 +8,7 @@ import { fmtLong, today } from '../lib/format.js';
 export default function Schedule({ go }) {
   const { schedule, setSchedule, user } = useStore();
   const [date, setDate] = useState('');
-  const [every, setEvery] = useState('21');
+  const [every, setEvery] = useState('0');
   const [count, setCount] = useState('4');
   const [msg, setMsg] = useState('');
   const t = today();
@@ -18,15 +18,12 @@ export default function Schedule({ go }) {
   async function save(dates, note) {
     try { await setSchedule(dates); setMsg(note); } catch (e) { setMsg(e.message); }
   }
-  function addOne() {
+  function add() {
     if (!date) return;
-    save([...schedule, date], `Added ${fmtLong(date)}.`); setDate('');
-  }
-  function addRepeating() {
-    if (!date) return;
-    const n = Math.max(1, Math.min(12, +count || 1)), gap = +every;
+    const gap = +every;
+    const n = gap ? Math.max(1, Math.min(12, +count || 1)) : 1;
     const dates = Array.from({ length: n }, (_, k) => addDays(date, k * gap));
-    save([...schedule, ...dates], `Added ${n} infusion dates.`); setDate('');
+    save([...schedule, ...dates], n === 1 ? `Added ${fmtLong(date)}.` : `Added ${n} infusion dates.`); setDate('');
   }
   function downloadCalendar() {
     const ics = buildIcs(schedule, { today: t, url: location.origin });
@@ -41,22 +38,20 @@ export default function Schedule({ go }) {
   return (
     <div className="wrap sched">
       <h1>Your infusion dates</h1>
-      <p className="muted">Steadi uses these to tell you when a check-in is due, and can add a reminder to your calendar the evening before each infusion.</p>
+      <p className="muted">Steadi uses these to remind you to check in the evening before each infusion.</p>
       {user.mode === 'demo' && <p className="notice">Demo patient: these dates are made up and nothing is saved.</p>}
 
       <section className="card">
-        <h2>Add dates</h2>
+        <h2>Add a date</h2>
         <label className="field">Infusion date<input type="date" value={date} min={addDays(t, -365)} onChange={(e) => setDate(e.target.value)} /></label>
-        <div className="actions">
-          <button type="button" className="btn primary" disabled={!date} onClick={addOne}><Icon name="plus" size={16} /> Add this date</button>
-        </div>
-        <p className="fine">Same schedule every cycle? Add several at once:</p>
         <div className="sched-repeat">
-          <label className="field">Every<select value={every} onChange={(e) => setEvery(e.target.value)}>
-            <option value="7">week</option><option value="14">2 weeks</option><option value="21">3 weeks</option><option value="28">4 weeks</option>
+          <label className="field">Repeats<select value={every} onChange={(e) => setEvery(e.target.value)}>
+            <option value="0">No, just this date</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="21">Every 3 weeks</option><option value="28">Every 4 weeks</option>
           </select></label>
-          <label className="field">How many<input type="number" inputMode="numeric" min="1" max="12" value={count} onChange={(e) => setCount(e.target.value)} /></label>
-          <button type="button" className="btn" disabled={!date} onClick={addRepeating}>Add repeating dates</button>
+          {every !== '0' && <label className="field">How many infusions<input type="number" inputMode="numeric" min="1" max="12" value={count} onChange={(e) => setCount(e.target.value)} /></label>}
+        </div>
+        <div className="actions" style={{ marginBottom: 0 }}>
+          <button type="button" className="btn primary" disabled={!date} onClick={add}><Icon name="plus" size={16} /> Add</button>
         </div>
       </section>
 
@@ -75,11 +70,6 @@ export default function Schedule({ go }) {
         {past.length > 0 && <p className="fine">{past.length} past infusion {past.length === 1 ? 'date' : 'dates'} kept for your history.</p>}
       </section>
 
-      <section className="card">
-        <h2>Keep Steadi on your home screen</h2>
-        <p>It opens like an app, one tap away.</p>
-        <p className="fine">iPhone: in Safari, tap the Share button, then “Add to Home Screen”. Android: in Chrome, tap the menu, then “Add to Home screen” or “Install app”.</p>
-      </section>
       <button type="button" className="linkish" onClick={() => go('home')}>Back to Home</button>
     </div>
   );

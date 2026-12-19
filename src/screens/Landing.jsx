@@ -32,16 +32,14 @@ export default function Landing({ go }) {
           <span className="meadow" />
         </div>
         <div className="wrap wide sky-inner">
-          <p className="mono sky-tr">Know what’s changing.<br />Understand what it means.</p>
           <div className="sky-grid">
             <div>
               <h1 id="sky-h">Two minutes on your phone before every infusion.</h1>
-              <p className="sky-lede">Some chemo drugs slowly change how you walk, balance, and use your hands. Between visits those changes are easy to miss. A short check-in each cycle shows what’s shifting, so you have something concrete to bring to your oncologist.</p>
+              <p className="sky-lede">Some chemo drugs slowly change how you walk, balance, and use your hands. Those changes are easy to miss. A short check-in before each infusion shows what’s changing, so you know what to tell your doctor.</p>
               <div className="actions">
                 <button type="button" className="btn sky-btn" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create an account' : 'Get started'}</button>
                 <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>
               </div>
-              <p className="mono sky-ml sky-for">Steadi, for people on chemotherapy</p>
             </div>
             <figure className="hero-visual sky-card" style={{ margin: 0 }}>
               <div className="score-row" style={{ justifyContent: 'space-between' }}>
@@ -65,11 +63,10 @@ export default function Landing({ go }) {
         </section>
 
         <section className="land-sec" aria-labelledby="ls1">
-          <div className="land-head"><div><h2 id="ls1">A check-in, start to finish</h2></div><p>Under two minutes. Your phone guides you through each part out loud. Skip anything that doesn’t feel safe.</p></div>
+          <div className="land-head"><div><h2 id="ls1">A check-in, start to finish</h2></div><p>Under two minutes. Your phone talks you through it. Skip anything that doesn’t feel safe.</p></div>
           <ol className="land-route">
             {CLOCK.map((st) => (
               <li key={st.title} style={{ flexGrow: st.s }}>
-                <p className="mono">{st.at}, {st.s} s</p>
                 <span className="bar" aria-hidden="true" />
                 <h3>{st.title}</h3>
                 <p>{st.text}</p>
@@ -92,7 +89,7 @@ export default function Landing({ go }) {
         </section>
 
         <section className="land-sec" aria-labelledby="ls3">
-          <div className="land-head"><div><h2 id="ls3">Where it stops</h2></div><p>Honest about limits.</p></div>
+          <div className="land-head"><div><h2 id="ls3">What it can’t do</h2></div></div>
           <div className="land-limits">
             <p>The phone measures how you walk, balance, and tap. Those can change from chemo side effects, and also from tiredness, anemia, pain, and plenty else. Only your care team can say why.</p>
             <p className="fine">Steadi is an early prototype, not a medical device, and it hasn’t been clinically validated. The tests follow a published smartphone study in people on chemotherapy (NeuroDetect, JMIR 2025). Explanations are written by Gemma 4, Google’s open AI model.</p>
@@ -106,7 +103,6 @@ export default function Landing({ go }) {
         </div>
         <div className="wrap wide sky-inner">
           <h2 id="end-h">Bring something concrete to your next appointment.</h2>
-          <p className="mono sky-ml">Know what’s changing. Understand what it means.</p>
           <div className="actions">
             <button type="button" className="btn sky-btn" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create an account' : 'Get started'}</button>
             <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>
