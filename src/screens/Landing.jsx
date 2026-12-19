@@ -36,13 +36,13 @@ export default function Landing({ go }) {
           <p className="mono sky-tr">Know what’s changing.<br />Understand what it means.</p>
           <div className="sky-grid">
             <div>
-              <p className="mono sky-ml">Steadi, for people<br />on chemotherapy</p>
               <h1 id="sky-h">Two minutes on your phone before every infusion.</h1>
               <p className="sky-lede">Some chemo drugs slowly change how you walk, balance, and use your hands. Between visits those changes are easy to miss. A short check-in each cycle shows what’s shifting, so you have something concrete to bring to your oncologist.</p>
               <div className="actions">
                 <button type="button" className="btn sky-btn" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create an account' : 'Get started'}</button>
                 <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>
               </div>
+              <p className="mono sky-ml sky-for">Steadi, for people on chemotherapy</p>
             </div>
             <figure className="hero-visual sky-card" style={{ margin: 0 }}>
               <div className="score-row" style={{ justifyContent: 'space-between' }}>
@@ -61,18 +61,17 @@ export default function Landing({ go }) {
 
       <div className="wrap wide land-ed">
         <section className="land-why" aria-labelledby="lw">
-          <p className="mono">Why it matters</p>
           <h2 id="lw"><b>About 2 in 3</b> people have nerve side effects from chemotherapy in the first month after treatment.</h2>
           <p>It can show up as numbness, an unsteady walk, or hands that fumble with buttons. It’s usually checked with a quick question at the appointment, and gradual changes are hard to put into words on the spot.</p>
           <p className="fine">Source: Seretny et al., <a href="https://pubmed.ncbi.nlm.nih.gov/25261162/" target="_blank" rel="noreferrer"><i>Pain</i>, 2014</a>, a pooled review of published studies (68% within the first month).</p>
         </section>
 
         <section className="land-sec" aria-labelledby="ls1">
-          <div className="land-head"><div><p className="mono">01 / Under two minutes</p><h2 id="ls1">A check-in, start to finish</h2></div><p>Your phone guides you through each part out loud. Skip anything that doesn’t feel safe.</p></div>
+          <div className="land-head"><div><h2 id="ls1">A check-in, start to finish</h2></div><p>Under two minutes. Your phone guides you through each part out loud. Skip anything that doesn’t feel safe.</p></div>
           <ol className="land-route">
             {CLOCK.map((st) => (
               <li key={st.title} style={{ flexGrow: st.s }}>
-                <p className="mono">{st.at} · {st.s} s</p>
+                <p className="mono">{st.at}, {st.s} s</p>
                 <span className="bar" aria-hidden="true" />
                 <h3>{st.title}</h3>
                 <p>{st.text}</p>
@@ -82,11 +81,10 @@ export default function Landing({ go }) {
         </section>
 
         <section className="land-sec" aria-labelledby="ls2">
-          <div className="land-head"><div><p className="mono">02 / What it does</p><h2 id="ls2">What’s inside</h2></div><p>Everything is measured against your own first check-in, not against other people.</p></div>
+          <div className="land-head"><div><h2 id="ls2">What’s inside</h2></div><p>Everything is measured against your own first check-in, not against other people.</p></div>
           <div className="land-grid">
             {FEATURES.map((f, i) => (
               <div className="land-cell" key={f.title}>
-                <p className="mono">0{i + 1}</p>
                 <FeatureArt kind={f.art} twin={twin} checkins={demo} />
                 <h3>{f.title}</h3>
                 <p>{f.text}</p>
@@ -96,7 +94,7 @@ export default function Landing({ go }) {
         </section>
 
         <section className="land-sec" aria-labelledby="ls3">
-          <div className="land-head"><div><p className="mono">03 / Honest about limits</p><h2 id="ls3">Where it stops</h2></div><p /></div>
+          <div className="land-head"><div><h2 id="ls3">Where it stops</h2></div><p>Honest about limits.</p></div>
           <div className="land-limits">
             <p>The phone measures how you walk, balance, and tap. Those can change from chemo side effects, and also from tiredness, anemia, pain, and plenty else. Only your care team can say why.</p>
             <p className="fine">Steadi is an early prototype, not a medical device, and it hasn’t been clinically validated. The tests follow a published smartphone study in people on chemotherapy (NeuroDetect, JMIR 2025). Explanations are written by Gemma 4, Google’s open AI model.</p>
@@ -109,8 +107,8 @@ export default function Landing({ go }) {
           <span className="meadow" />
         </div>
         <div className="wrap wide sky-inner">
-          <p className="mono sky-ml">Know what’s changing. Understand what it means.</p>
           <h2 id="end-h">Bring something concrete to your next appointment.</h2>
+          <p className="mono sky-ml">Know what’s changing. Understand what it means.</p>
           <div className="actions">
             <button type="button" className="btn sky-btn" onClick={() => go('signup')}>{CLOUD_ENABLED ? 'Create an account' : 'Get started'}</button>
             <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>

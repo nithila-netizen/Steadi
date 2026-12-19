@@ -37,8 +37,8 @@ export default function Home({ go }) {
     <div className="wrap wide home-ed">
       <section className="ed-hero" aria-labelledby="greet-h">
         <div>
-          <p className="mono ed-kicker">{fmtDate(today())}{last ? ` · cycle ${last.cycle} done` : ''}</p>
           <h1 id="greet-h">{greeting()},<br />{user.name}.</h1>
+          <p className="mono ed-kicker ed-date">{fmtDate(today())}{last ? `, cycle ${last.cycle} done` : ''}</p>
         </div>
         <div className="ed-next">
           <p className="mono ed-kicker">{doneToday ? 'Today' : 'Before your next infusion'}</p>
@@ -56,16 +56,15 @@ export default function Home({ go }) {
           <div className="ed-twin-chart">
             <div className="ed-twin-head">
               <div>
-                <p className="mono ed-kicker">Your function twin</p>
                 <h2 id="twin-sum">{checkins.length === 1 ? 'Your starting point is set.' : `${Math.round(step.score)} of 100 at cycle ${last.cycle}`}</h2>
               </div>
               {level && <Chip level={level} />}
             </div>
-            <p className="muted">{checkins.length === 1 ? 'Your twin starts learning at your next check-in.' : `100 is how you were at your first check-in. Likely between ${Math.round(step.scoreLow)} and ${Math.round(step.scoreHigh)}.`}</p>
+            <p className="muted">Your function twin. {checkins.length === 1 ? 'Your twin starts learning at your next check-in.' : `100 is how you were at your first check-in. Likely between ${Math.round(step.scoreLow)} and ${Math.round(step.scoreHigh)}.`}</p>
             {checkins.length > 1 && <BandChart steps={twin} selected={twin.length - 1} />}
           </div>
           <aside className="ed-side">
-            <p className="mono ed-kicker">Since last time</p>
+            <h3>Since last time</h3>
             {checkins.length < 2 ? <p className="muted">Changes appear after your second check-in.</p>
               : sinceLast.length ? <ul className="ed-notes">{sinceLast.slice(0, 4).map((f) => <li key={f.id}>{f.text.replace(/ than at baseline/, ' than last time').replace(/\(baseline:? /, '(last time ')}</li>)}</ul>
               : <p>No reported symptom or eligible recorded measurement change crossed the comparison thresholds.</p>}

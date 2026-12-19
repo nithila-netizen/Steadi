@@ -436,11 +436,11 @@ export default function Report({ go }) {
       <article className="sheet">
         <section className="rp-hero" aria-label="Report summary">
           <div className="rp-main">
-            <p className="mono ed-kicker">Report · prepared {fmtDate(last.date)}</p>
             <h1>For your oncologist{fullRange ? `, before cycle ${last.cycle + 1}` : ''}.</h1>
+            <p className="mono rp-prepared">Prepared {fmtDate(last.date)}</p>
             <div className="rp-pills">
-              <span className="pill-field">Patient<b>{user.name}{user.mode === 'demo' ? ' · demo' : ''}</b></span>
-              <span className="pill-field">Check-ins<b>{checkins.length}, cycles {first.cycle}–{last.cycle}</b></span>
+              <span className="pill-field">Patient<b>{user.name}{user.mode === 'demo' ? ' (demo)' : ''}</b></span>
+              <span className="pill-field">Check-ins<b>{checkins.length}, cycles {first.cycle} to {last.cycle}</b></span>
               {allCheckins.length > 1 ? <span className="pill-field no-print">From
                 <select aria-label="From" value={from} onChange={(e) => setRange([+e.target.value, Math.max(+e.target.value, to)])}>{allCheckins.map((c, k) => <option key={c.id} value={k}>C{c.cycle}, {fmtDate(c.date)}</option>)}</select>
                 to
@@ -460,7 +460,7 @@ export default function Report({ go }) {
             {copied && <p className="fine" role="status">{copied}</p>}
           </div>
           <div className="rp-rings">
-            <p className="mono ed-kicker">Since the first check-in</p>
+            <h2>Since the first check-in</h2>
             <Rings step={step} start={personalFirst} />
             <button type="button" className="linkish ring-help no-print" aria-expanded={showRingHelp} aria-controls="ring-help" onClick={() => setShowRingHelp(!showRingHelp)}>{showRingHelp ? 'Hide' : 'What do the rings mean?'}</button>
           </div>
@@ -477,9 +477,8 @@ export default function Report({ go }) {
 
         <section className="rep-panel rep-detail" aria-labelledby="detail-h">
         <div className="detail-head">
-          <p className="opt-tag">Only if you want to</p>
           <h2 id="detail-h">Look through it yourself</h2>
-          <p>This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
+          <p><span className="opt-tag">Only if you want to.</span> This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
         </div>
         {demoMode
           ? <p className="notice rose" role="note">Fictional demo report. Simulated measurements are used only for the demo estimate.</p>
