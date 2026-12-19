@@ -5,3 +5,4 @@ dist-preview/
 .env.local
 .vercel/
 .DS_Store
+.hallmark/
