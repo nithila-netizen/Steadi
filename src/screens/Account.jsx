@@ -35,9 +35,10 @@ export default function Account({ go }) {
         <div className="score-row" style={{ gap: 14 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: '1.4rem' }}>{user.name[0]?.toUpperCase()}</span>
           <div><h3 style={{ margin: 0 }}>{user.name}</h3><p className="muted" style={{ margin: 0 }}>{user.email || (user.mode === 'demo' ? 'Demo patient' : 'Profile on this device')}</p></div></div>
         <p style={{ marginTop: 14 }}>{checkins.length} check-in{checkins.length === 1 ? '' : 's'} and {scans.length} scan report{scans.length === 1 ? '' : 's'}. {where}</p>
+        {user.mode === 'device' && <p className="muted">Closing this profile keeps your check-ins on this device. Enter your name again to pick up where you left off.</p>}
         {user.mode === 'device' && CLOUD_ENABLED && <p className="notice">Want your data on every device? Create an account. Your on-device check-ins stay here.</p>}
         <div className="actions" style={{ marginBottom: 0 }}>
-          <button type="button" className="btn" onClick={async () => { await signOut(); go('welcome'); }}><Icon name="logout" size={18} /> {user.mode === 'demo' ? 'Leave the demo' : 'Sign out'}</button>
+          <button type="button" className="btn" onClick={async () => { await signOut(); go('welcome'); }}><Icon name="logout" size={18} /> {user.mode === 'demo' ? 'Leave the demo' : user.mode === 'device' ? 'Close this profile' : 'Sign out'}</button>
           {user.mode !== 'demo' && <button type="button" className="btn danger" onClick={async () => { if (await confirm('Delete every check-in and scan report? This can’t be undone.', 'Delete everything', true)) await deleteAll(); }}><Icon name="trash" size={18} /> Delete all my data</button>}
         </div>
       </section>
