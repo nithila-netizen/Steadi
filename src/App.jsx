@@ -12,9 +12,10 @@ import Report from './screens/Report.jsx';
 import Account from './screens/Account.jsx';
 import SensorTest from './screens/SensorTest.jsx';
 import Schedule from './screens/Schedule.jsx';
+import ClinicTest from './screens/ClinicTest.jsx';
 
-const PUBLIC = ['welcome', 'signin', 'signup', 'sensortest'];
-const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest', 'schedule'];
+const PUBLIC = ['welcome', 'signin', 'signup', 'sensortest', 'clinic'];
+const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'sensortest', 'schedule', 'clinic'];
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'checkin', label: 'Check in', icon: 'plus', cta: true },
@@ -68,12 +69,13 @@ export default function App() {
         {v === 'account' && <Account go={go} />}
         {v === 'sensortest' && <SensorTest go={go} />}
         {v === 'schedule' && <Schedule go={go} />}
+        {v === 'clinic' && <ClinicTest go={go} />}
       </main>
 
       {v !== 'welcome' && <div className="app-meadow" aria-hidden="true" />}
       {!signedIn && <footer className="site-foot"><div className="wrap wide"><p className="fine">Early prototype. Not a medical device and not clinically validated. Explanations by Gemma 4. Measurements are approximate and only meaningful compared with your own earlier check-ins.</p></div></footer>}
 
-      {signedIn && v !== 'checkin' && (
+      {signedIn && v !== 'checkin' && v !== 'clinic' && (
         <nav className="tabbar" aria-label="Sections">
           <div className="tabbar-inner">
             {NAV.map((n) => <button key={n.id} type="button" className={n.cta ? 'cta' : ''} aria-current={v === n.id ? 'page' : undefined} onClick={() => go(n.id)}><span className="ic"><Icon name={n.icon} size={22} /></span>{n.label}</button>)}

@@ -1576,3 +1576,19 @@ details.chg-group { padding: 0; }
 .also-plain li { margin: 4px 0; }
 .scan-body { grid-template-columns: 1fr !important; }
 .home-ed .ed-hero h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); }
+
+/* Steadi Test (clinic mode) */
+.clinic-start { max-width: 640px; padding: 12px 0 40px; }
+.clinic-mode { margin: 22px 0 8px; }
+.clinic .stopwatch { display: grid; justify-items: center; gap: 2px; }
+.clinic .stopwatch .t { font-family: var(--display); font-size: 5.4rem; font-weight: 300; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.clinic .test-panel .recorder { display: flex; }
+.clinic .test-panel .choice { width: 100%; }
+.clinic .stage-name { margin: 0; font-size: 1.4rem; }
+.clinic-result { max-width: 720px; padding: 12px 0 40px; }
+.clinic-changes { list-style: none; padding: 0; margin: 16px 0 8px; display: grid; gap: 8px; }
+.clinic-changes li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 12px 14px; border-radius: var(--r-md); background: var(--rose-wash); color: var(--ink); }
+.clinic-changes li svg { color: var(--rose); margin-top: 3px; }
+.clinic-changes li.safety { background: var(--red-wash); border-left: 4px solid var(--red); }
+.clinic-changes li.safety svg { color: var(--red); }
+.clinic-result .note { font: 400 0.92rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }

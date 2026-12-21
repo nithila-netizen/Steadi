@@ -88,6 +88,15 @@ export default function Landing({ go }) {
           </div>
         </section>
 
+        <section className="land-sec" aria-labelledby="ls-clinic">
+          <div className="land-head"><div><h2 id="ls-clinic">For clinics: the Steadi Test</h2></div><p>The same 3-minute test before chemotherapy and before every cycle, run by a nurse.</p></div>
+          <div className="land-limits">
+            <p>Timed Up and Go, the 4-stage balance test, a tap test for each hand, and two ratings. Steadi times each part and writes a note for the chart, so every cycle can be compared with how the patient was before treatment.</p>
+            <p className="fine">No accounts and nothing stored on the device. The result travels in the clinic note.</p>
+            <div className="actions"><button type="button" className="btn" onClick={() => go('clinic')}>Run a Steadi Test <Icon name="arrowRight" size={18} /></button></div>
+          </div>
+        </section>
+
         <section className="land-sec" aria-labelledby="ls3">
           <div className="land-head"><div><h2 id="ls3">What it can’t do</h2></div></div>
           <div className="land-limits">

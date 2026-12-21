@@ -18,6 +18,7 @@ Many chemotherapy drugs (taxanes, platinum drugs, vinca alkaloids, bortezomib) c
 - **What you can see:** a body map that glows with reported symptoms, walking step-timing illustrations (not a reconstruction of movement), and measurements over time. Sample, simulated, and unverified physical measurements are labeled and excluded from personal estimates; skipped tests remain unmeasured.
 - **Scan reports:** paste, upload (PDF or text), or photograph a radiology report. Gemma 4 extracts each measurement and the radiologist's conclusion. **Every size is checked against the report text, and anything not found word for word is dropped.** Tumor size is plotted next to the twin.
 - **Two doctors, one scan:** reports of the same scan within 7 days are compared lesion by lesion, and Gemma explains the differences neutrally without picking a side.
+- **Steadi Test (for clinics, `#clinic`):** a 3-minute nurse-run test before chemotherapy (baseline) and before each cycle: two 0–10 ratings, falls, Timed Up and Go and the 4-stage balance test (CDC STEADI forms), and the tap test. It writes a plain note for the chart ending in one `[Steadi Test v1] …` line. Next cycle, staff paste the note back and today's test is compared with the baseline by fixed rules (`src/core/clinicTest.js`). No account, and nothing is stored on the device.
 - **Care-team report:** patient summary, twin summary, scans, clinician summary, and questions for the next visit. Copy or print it.
 
 ### What it does not claim
