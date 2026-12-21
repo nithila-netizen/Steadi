@@ -61,6 +61,7 @@ export default function Home({ go }) {
       {checkins.length > 0 && <QuickLog sinceDate={last.date} />}
 
       <section className="home-more" aria-label="Also in Steadi">
+        <button type="button" onClick={() => go('report')}><Icon name="report" size={20} /><span><b>Share with your care team</b><small>One page to show, copy, or print</small></span><Icon name="arrowRight" size={18} /></button>
         <button type="button" onClick={() => go('schedule')}><Icon name="calendar" size={20} /><span><b>Infusion dates</b><small>{schedule.length ? `${schedule.length} saved` : 'Add them to get reminders'}</small></span><Icon name="arrowRight" size={18} /></button>
         <button type="button" onClick={() => go('scans')}><Icon name="scan" size={20} /><span><b>Scan reports</b><small>{scans.length ? `${scans.length} added` : 'Optional'}</small></span><Icon name="arrowRight" size={18} /></button>
       </section>

@@ -142,6 +142,10 @@ export default function Twin({ go }) {
           : <p className="muted">Nothing changed enough to point out.</p>}
       </>}
 
+      <div className="actions">
+        <button type="button" className="btn primary" onClick={() => go('report')}><Icon name="report" size={18} /> Share with my care team</button>
+      </div>
+
       <h2>More detail</h2>
       <details className="more tw-more">
       <summary>Each measurement over time</summary>
