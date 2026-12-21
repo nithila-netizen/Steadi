@@ -37,10 +37,17 @@ export function Sparkline({ values, selected, min, max, label }) {
   return <svg ref={ref} role="img" aria-label={label} />;
 }
 
-export function BandChart({ steps, selected }) {
+export function BandChart({ steps, selected, showRange = false, compact = false }) {
   const ref = useRef(null);
-  useEffect(() => { if (steps.length) bandChart(ref.current, steps, selected); }, [steps, selected]);
-  return <svg ref={ref} className="band" role="img" aria-label="Function twin estimate across chemo cycles" />;
+  useEffect(() => {
+    if (!steps.length) return undefined;
+    let w = 0;
+    const draw = () => { const cw = ref.current?.clientWidth || 0; if (cw && cw === w) return; w = cw; bandChart(ref.current, steps, selected, { showRange, compact }); };
+    draw();
+    const ro = new ResizeObserver(draw); ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, [steps, selected, showRange, compact]);
+  return <svg ref={ref} className="band" role="img" aria-label={`Function score by cycle, where 100 is your first check-in: ${steps.map((s) => `cycle ${s.cycle} ${Math.round(s.score)}`).join(", ")}`} />;
 }
 
 export function DualTimeline({ tumor, twin }) {

@@ -58,6 +58,20 @@ const calm = Gait.analyzeBalance(Gait.synthesizeStand({ sway: 0.03 }).samples);
 const shaky = Gait.analyzeBalance(Gait.synthesizeStand({ sway: 0.12, wobbles: 3 }).samples);
 check('balance: steady stance measured', calm.ok, JSON.stringify(calm));
 check('balance: unsteady stance shows more sway', shaky.ok && shaky.swayRms > 2 * calm.swayRms, `${calm.swayRms} vs ${shaky.swayRms}`);
+// Balance parts: front-to-back vs side-to-side, and sway speed
+const swayAt = ({ apHz = 0, apAmp = 0, mlHz = 0, mlAmp = 0, flat = false }) => Array.from({ length: 24 * 60 }, (_, i) => {
+  const t = i / 60, ap = apAmp * Math.sin(2 * Math.PI * apHz * t), ml = mlAmp * Math.sin(2 * Math.PI * mlHz * t + 1);
+  const n = 0.005 * Math.sin(i * 1.7);
+  return flat ? { t: Math.round(t * 1000), ax: ml + n, ay: ap + n, az: 9.8 } : { t: Math.round(t * 1000), ax: ml + n, ay: 9.8 + n, az: ap + n };
+});
+const fwd = Gait.analyzeBalance(swayAt({ apHz: 0.6, apAmp: 0.15, mlHz: 0.6, mlAmp: 0.03 }));
+check('balance parts: front-to-back sway found', fwd.ok && fwd.swayApRms > 3 * fwd.swayMlRms, JSON.stringify(fwd));
+const side = Gait.analyzeBalance(swayAt({ apHz: 1.5, apAmp: 0.03, mlHz: 1.5, mlAmp: 0.15 }));
+check('balance parts: side-to-side sway found', side.ok && side.swayMlRms > 3 * side.swayApRms, JSON.stringify(side));
+check('balance parts: slow sway speed', Math.abs(fwd.swayFreqHz - 0.6) < 0.15, `${fwd.swayFreqHz} Hz`);
+check('balance parts: faster sway reads faster', Math.abs(side.swayFreqHz - 1.5) < 0.2, `${side.swayFreqHz} Hz`);
+const flat = Gait.analyzeBalance(swayAt({ apHz: 0.8, apAmp: 0.1, flat: true }));
+check('balance parts: phone not upright leaves out the split', flat.ok && flat.swayApRms === null && flat.swayFreqHz > 0, JSON.stringify(flat));
 check('balance: walking during balance test rejected', !Gait.analyzeBalance(Gait.synthesizeWalk({}).samples).ok);
 
 // Recording quality: bad recordings must ask for a redo, not feed the twin

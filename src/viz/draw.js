@@ -162,44 +162,44 @@ function txt(parent, x, y, s, attrs = {}) {
   t.textContent = s; return t;
 }
 
-/* ---------------- Nerve twin band chart ---------------- */
-// steps: output of NerveTwin.run; observations shown as faint dots behind the estimate.
-function bandChart(svg, steps, selected) {
+/* ---------------- Function twin chart ---------------- */
+// Built to read at a glance: one line, the score written on every point, a dashed
+// "Your start" line at 100, and nothing else unless asked for.
+// opts: { selected, showRange (soft likely-range band), compact (shorter, for Home) }
+function bandChart(svg, steps, selected, opts = {}) {
   svg.innerHTML = '';
-  const W = 600, H = 250, L = 38, R = 14, T = 26, B = 34;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const n = steps.length;
-  // Function score: 100 = same as the first check-in, so the line falls as function changes.
-  const bottom = Math.max(0, Math.min(60, Math.floor((Math.min(...steps.map((s) => s.scoreLow)) - 10) / 20) * 20));
-  const x = (i) => n === 1 ? (L + W - R) / 2 : L + (i / (n - 1)) * (W - L - R);
+  // Draw at the element's real width so labels stay readable on a phone instead of shrinking.
+  const W = Math.max(300, Math.round(svg.clientWidth || svg.parentNode?.clientWidth || 600));
+  const H = (opts.compact ? 190 : 230) + (W < 480 ? 10 : 0), L = 6, R = 6, T = 34, B = 40;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  // The axis stays 0 to 100 unless every value sits high, so a small dip doesn't look like a cliff.
+  const lowest = Math.min(...steps.map((s) => (opts.showRange ? s.scoreLow : s.score)));
+  const bottom = lowest >= 60 ? 40 : 0;
+  const x = (i) => (n === 1 ? W / 2 : L + 26 + (i / (n - 1)) * (W - L - R - 52));
   const y = (v) => T + (1 - (Math.max(bottom, Math.min(100, v)) - bottom) / (100 - bottom)) * (H - T - B);
-  const line = css('--line'), teal = css('--navy'), ink = css('--ink');
-  for (let v = bottom; v <= 100; v += 20) {
-    el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: line, 'stroke-width': 1 }, svg);
-    txt(svg, L - 6, y(v) + 4, v, { 'text-anchor': 'end', 'font-size': 14 });
+  const navy = css('--navy'), ink = css('--ink'), ink2 = css('--ink-2');
+  // "Your start" reference line at 100.
+  el('line', { x1: L, x2: W - R, y1: y(100), y2: y(100), stroke: ink2, 'stroke-width': 1.5, 'stroke-dasharray': '5 5', opacity: 0.55 }, svg);
+  txt(svg, W - R, y(100) - 22, 'Your start = 100', { 'text-anchor': 'end', 'font-size': 14, fill: ink2 });
+  // Floor line so the drop has something to sit on.
+  el('line', { x1: L, x2: W - R, y1: y(bottom), y2: y(bottom), stroke: css('--line'), 'stroke-width': 1 }, svg);
+  if (opts.showRange && n > 1) {
+    const up = steps.map((s, i) => `${x(i)},${y(s.scoreHigh)}`), dn = steps.map((s, i) => `${x(i)},${y(s.scoreLow)}`).reverse();
+    el('polygon', { points: up.concat(dn).join(' '), fill: css('--navy-wash'), stroke: 'none' }, svg);
   }
-  if (selected != null) el('line', { x1: x(selected), x2: x(selected), y1: T, y2: H - B, stroke: ink, 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.5 }, svg);
-  // Raw signals, faint
-  steps.forEach((s, i) => s.signals.forEach((g, j) => {
-    if (g.value == null) return;
-    el('circle', { cx: x(i) + (j - 3) * 3, cy: y(g.score), r: 2.6, fill: css('--ink-2'), opacity: 0.25 }, svg);
-  }));
-  // Uncertainty band
-  const up = steps.map((s, i) => `${x(i)},${y(s.scoreHigh)}`), dn = steps.map((s, i) => `${x(i)},${y(s.scoreLow)}`).reverse();
-  el('polygon', { points: up.concat(dn).join(' '), fill: css('--navy-wash'), stroke: 'none', opacity: 0.95 }, svg);
-  el('polyline', { points: steps.map((s, i) => `${x(i)},${y(s.score)}`).join(' '), fill: 'none', stroke: teal, 'stroke-width': 3, 'stroke-linejoin': 'round' }, svg);
+  if (n > 1) el('polyline', { points: steps.map((s, i) => `${x(i)},${y(s.score)}`).join(' '), fill: 'none', stroke: navy, 'stroke-width': 3.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+  const many = n > 8;
   steps.forEach((s, i) => {
-    const discrepancy = s.surprise !== 'none';
-    el('circle', { cx: x(i), cy: y(s.score), r: i === selected ? 7 : 5, fill: discrepancy ? css('--ink-2') : teal, stroke: css('--surface'), 'stroke-width': 2 }, svg);
-    txt(svg, x(i), H - 10, 'C' + s.cycle, { 'text-anchor': 'middle', 'font-weight': i === selected ? 700 : 400, fill: i === selected ? ink : css('--ink-2') });
-    if (discrepancy) {
-      const labelX = Math.max(L + 4, Math.min(W - R - 4, x(i)));
-      const labelY = Math.max(T + 16, y(s.scoreHigh) - 8);
-      txt(svg, labelX, labelY, 'model discrepancy', {
-        'text-anchor': x(i) < W / 2 ? 'start' : 'end',
-        fill: ink, 'font-size': 14, 'font-weight': 700,
-      });
+    const sel = i === selected, last = i === n - 1;
+    const c = navy;
+    if (sel) el('circle', { cx: x(i), cy: y(s.score), r: 12, fill: c, opacity: 0.16 }, svg);
+    el('circle', { cx: x(i), cy: y(s.score), r: sel ? 7 : 5.5, fill: sel ? c : css('--surface'), stroke: c, 'stroke-width': 3 }, svg);
+    if (!many || sel || last || i === 0) {
+      txt(svg, x(i), y(s.score) - 16, Math.round(s.score), { 'text-anchor': 'middle', 'font-size': sel ? 19 : 16, 'font-weight': sel ? 700 : 600, fill: sel ? ink : ink2 });
     }
+    const label = i === 0 && !many ? `Cycle ${s.cycle}` : String(s.cycle);
+    if (!many || sel || last || i === 0) txt(svg, x(i), H - 12, label, { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': sel ? 700 : 400, fill: sel ? ink : ink2 });
   });
 }
 

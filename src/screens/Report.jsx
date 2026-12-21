@@ -1,5 +1,6 @@
 import { describeEvents, eventsSince, eventLabel } from '../core/schedule.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { bringUpItems } from '../lib/changes.js';
 import Icon from '../components/Icon.jsx';
 import FunctionTwin from '../core/twin.js';
 import Trends from '../core/trends.js';
@@ -9,6 +10,7 @@ import { useStore, HOSTED_PREVIEW } from '../store.jsx';
 import { writeReport } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import { formatReportCategory, formatReportValue, isMissingReportValue } from '../core/reportFormat.js';
+import ProCtcae from '../core/proCtcae.js';
 import { reportInputDescription } from '../core/reportWording.js';
 
 /*
@@ -28,6 +30,9 @@ const GROUPS = [
   ] },
   { name: 'Balance', tone: 'forest', rows: [
     { id: 'sway', short: 'standing sway', label: 'Sway, standing still', unit: 'index', get: (c) => (c.balance?.ok ? +(c.balance.swayRms * 100).toFixed(1) : null) },
+    { id: 'sway-ap', short: 'front-to-back sway', label: 'Sway, front to back', unit: 'index', get: (c) => (c.balance?.ok && c.balance.swayApRms != null ? +(c.balance.swayApRms * 100).toFixed(1) : null) },
+    { id: 'sway-ml', short: 'side-to-side sway', label: 'Sway, side to side', unit: 'index', get: (c) => (c.balance?.ok && c.balance.swayMlRms != null ? +(c.balance.swayMlRms * 100).toFixed(1) : null) },
+    { id: 'sway-freq', short: 'sway speed', label: 'Sway speed', unit: 'per second', get: (c) => (c.balance?.ok && c.balance.swayFreqHz != null ? c.balance.swayFreqHz : null) },
     { id: 'romberg', short: 'eyes-closed sway', label: 'Sway with eyes closed, vs. eyes open', unit: '×', get: (c) => (c.balance?.ok && c.balanceClosed?.ok ? +(c.balanceClosed.swayRms / c.balance.swayRms).toFixed(1) : null) },
   ] },
   { name: 'Hands', tone: 'rose', rows: [
@@ -40,106 +45,14 @@ const GROUPS = [
     { id: 'handsNumb', short: 'hand numbness', label: 'Numbness or tingling, hands', unit: '/10', get: (c) => c.symptoms?.handsNumb ?? 0 },
     { id: 'feetPain', short: 'foot pain', label: 'Burning or pain, feet', unit: '/10', get: (c) => c.symptoms?.feetPain ?? 0 },
     { id: 'falls', short: 'falls', label: 'Falls since last check-in', unit: '', get: (c) => FALLS[c.falls] || 'None' },
+    ...ProCtcae.ITEMS.map((x) => ({ id: `pro-${x.id}`, short: x.short.toLowerCase(), label: `${x.short} (PRO-CTCAE)`, unit: '', get: (c) => ProCtcae.answerWord(c, x.id) })),
   ] },
 ];
 const plain = (t) => t.replace(/than at baseline/g, 'than at your first check-in').replace(/\(baseline:? /g, '(first check-in: ').replace(/× baseline/g, '× your first check-in').replace(/ since the last check-in/g, '');
 const show = formatReportValue;
 
-function TwinSpark({ twin }) {
-  if (twin.length < 2) return null;
-  const W = 260, H = 64, P = 6, bottom = Math.min(60, ...twin.map((t) => t.scoreLow));
-  const x = (i) => P + (i / (twin.length - 1)) * (W - 2 * P), y = (v) => P + ((100 - v) / (100 - bottom)) * (H - 2 * P);
-  const band = twin.map((t, i) => `${x(i)},${y(t.scoreHigh)}`).concat(twin.map((t, i) => `${x(i)},${y(t.scoreLow)}`).reverse()).join(' ');
-  return (
-    <svg className="twin-spark" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-      <polygon points={band} fill="var(--navy-wash)" />
-      <polyline points={twin.map((t, i) => `${x(i)},${y(t.score)}`).join(' ')} fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinejoin="round" />
-      {twin.map((t, i) => <circle key={i} cx={x(i)} cy={y(t.score)} r={i === twin.length - 1 ? 4 : 2.6} fill="var(--ink)" />)}
-    </svg>
-  );
-}
-
-
-/* ---------- Overview: rings per ability, and a cycle-by-cycle story ---------- */
-// Which twin signals belong to which ability. Each signal is 0 (same as the first check-in) to 100.
-const AREAS = [
-  { id: 'walking', name: 'Walking', what: 'pace, step timing, evenness', signals: ['pace', 'timing', 'evenness'], color: '#4A74A8' },
-  { id: 'balance', name: 'Balance', what: 'standing still, eyes open and closed', signals: ['sway', 'romberg'], color: '#6B7D45' },
-  { id: 'hands', name: 'Hands', what: 'tapping speed, buttons and zips', signals: ['tapping', 'hands-fine'], color: '#8FA8C8' },
-  { id: 'symptoms', name: 'Symptoms', what: 'numbness, tingling, pain you rated', signals: ['feet', 'hands'], color: '#A3AE7E' },
-];
-const ringWord = (f) => (f >= 80 ? 'Close to your start' : f >= 50 ? 'Some change' : f >= 25 ? 'More change' : 'The most change');
-// Concentric rings (outer = walking), with a legend beside them. A full ring is the first check-in.
-// At the first check-in the twin has nothing to compare yet, so an area that
-// was measured shows a full ring as the starting point instead of "Not measured".
-const MEASURED_AT_START = {
-  walking: (c) => !!c?.gait?.ok,
-  balance: (c) => !!(c?.balance?.ok || c?.balanceClosed?.ok),
-  hands: (c) => !!(c?.tapping?.right?.ok || c?.tapping?.left?.ok || c?.buttons != null),
-  symptoms: (c) => !!c?.symptoms,
-};
-function Rings({ step, start }) {
-  const atStart = !step.signals.length;
-  const rows = AREAS.map((a) => {
-    if (atStart) { const has = MEASURED_AT_START[a.id](start); return { ...a, fill: has ? 100 : 0, has, word: has ? 'Starting point' : 'Not measured' }; }
-    const vals = step.signals.filter((g) => a.signals.includes(g.id) && g.value != null).map((g) => g.value);
-    const fill = vals.length ? Math.max(0, Math.min(100, 100 - vals.reduce((x, y) => x + y, 0) / vals.length)) : 0;
-    return { ...a, fill, has: vals.length > 0, word: vals.length ? ringWord(fill) : 'Not measured' };
-  });
-  const C = 2 * Math.PI * 40;
-  return (
-    <ul className="irings">
-      {rows.map((r, k) => {
-        const off = C * (1 - r.fill / 100);
-        return (
-          <li key={r.id} aria-label={`${r.name}: ${r.word}`}>
-            <svg viewBox="0 0 100 100" aria-hidden="true">
-              <circle cx="50" cy="50" r="40" fill="none" stroke={r.color} strokeOpacity="0.15" strokeWidth="10" />
-              <circle cx="50" cy="50" r="40" fill="none" stroke={r.color} strokeWidth="10" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={off} transform="rotate(-90 50 50)" className="ring-fill" style={{ '--from': C, '--to': off, animationDelay: `${0.1 + k * 0.1}s` }} />
-            </svg>
-            <div><b>{r.name}</b><span>{r.word}</span><small>{r.what}</small></div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-const NOTE = {
-  cadence: 'walking slower', variability: 'steps less steady', regularity: 'steps less even', hesitations: 'pauses while walking',
-  sway: 'more sway standing still', romberg: 'more sway with eyes closed', 'tap-right': 'right-hand tapping slower', 'tap-left': 'left-hand tapping slower',
-  feetNumb: 'more numbness in the feet', handsNumb: 'more numbness in the hands', feetPain: 'more foot pain', buttons: 'trouble with buttons or zips',
-};
-const sentence = (parts) => { const p = parts.slice(0, 4); const t = p.length > 1 ? `${p.slice(0, -1).join(', ')} and ${p[p.length - 1]}` : p[0]; return t[0].toUpperCase() + t.slice(1) + '.'; };
-function Journey({ checkins }) {
-  const notes = checkins.map((c, k) => {
-    if (k === 0) return { c, text: 'Your starting point.', n: 0 };
-    const prev = checkins[k - 1];
-    const flags = Trends.compare(prev, c);
-    const parts = flags.map((f) => (f.id === 'falls' ? (c.falls === 'fall' ? 'a fall' : 'a near-fall') : NOTE[f.id])).filter(Boolean);
-    if (!parts.length) {
-      const small = [];
-      if ((c.symptoms?.feetNumb || 0) > (prev.symptoms?.feetNumb || 0)) small.push(`a little more tingling in the feet (${c.symptoms.feetNumb} out of 10)`);
-      if ((c.symptoms?.handsNumb || 0) > (prev.symptoms?.handsNumb || 0)) small.push(`a little tingling in the hands (${c.symptoms.handsNumb} out of 10)`);
-      return { c, text: small.length ? `About the same as last time, with ${small.join(' and ')}.` : 'About the same as last time.', n: 0 };
-    }
-    return { c, text: sentence(parts), n: parts.length };
-  });
-  const most = notes.reduce((m, x, k) => (x.n > (notes[m]?.n || 0) ? k : m), -1);
-  return (
-    <ol className="journey">
-      {notes.map((x, k) => (
-        <li key={x.c.id} className={k === most && x.n >= 3 ? 'big' : ''}>
-          <b>Cycle {x.c.cycle}, {fmtDate(x.c.date)}</b>
-          <span>{k === most && x.n >= 3 ? 'Biggest change from the check-in before. ' : ''}{x.text}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /* ---------- Explore: pick a measure, see it as a line across every check-in ---------- */
-const CATS = { buttons: ['No', 'Yes'], falls: ['None', 'Near-fall', 'Fall'] };
+const CATS = { buttons: ['No', 'Yes'], falls: ['None', 'Near-fall', 'Fall'], ...Object.fromEntries(ProCtcae.ITEMS.map((x) => [`pro-${x.id}`, x.scale])) };
 const num = (id, v) => {
   if (isMissingReportValue(v)) return null;
   return CATS[id] ? CATS[id].indexOf(v) : v;
@@ -157,6 +70,9 @@ function describe(id, a, b, c1) {
     case 'regularity': return `Your steps scored ${b} for evenness, compared with ${a} ${at1}. 1 would mean every step is exactly alike.`;
     case 'hesitations': return `You paused ${b === 0 ? 'no times' : b === 1 ? 'once' : `${b} times`} during the 30-second walk, compared with ${a === 0 ? 'none' : a} ${at1}.`;
     case 'sway': { const x = times(b, a); return x && x !== 1 ? `Standing still, you swayed ${x} times as much as ${at1}.` : `Standing still, you swayed about the same as ${at1}.`; }
+    case 'sway-ap': { const x = times(b, a); return x && x !== 1 ? `Standing still, you swayed front to back ${x} times as much as ${at1}.` : `Standing still, you swayed front to back about the same as ${at1}.`; }
+    case 'sway-ml': { const x = times(b, a); return x && x !== 1 ? `Standing still, you swayed side to side ${x} times as much as ${at1}.` : `Standing still, you swayed side to side about the same as ${at1}.`; }
+    case 'sway-freq': return `Standing still, you swayed back and forth about ${b} times a second, compared with ${a} ${at1}.`;
     case 'romberg': return `With your eyes closed you swayed ${b} times as much as with them open. ${at1[0].toUpperCase() + at1.slice(1)} it was ${a} times.`;
     case 'tap-right': return `Your right hand tapped ${b} times a second, compared with ${a} ${at1}.`;
     case 'tap-left': return `Your left hand tapped ${b} times a second, compared with ${a} ${at1}.`;
@@ -165,7 +81,10 @@ function describe(id, a, b, c1) {
     case 'handsNumb': return `You rated numbness or tingling in your hands ${b} out of 10, compared with ${a} ${at1}.`;
     case 'feetPain': return `You rated burning or pain in your feet ${b} out of 10, compared with ${a} ${at1}.`;
     case 'falls': return b === 'None' ? 'No falls or near-falls since the last check-in.' : `You had a ${b.toLowerCase()} since the last check-in.`;
-    default: return '';
+    default: {
+      const item = ProCtcae.ITEMS.find((x) => `pro-${x.id}` === id);
+      return item ? `${item.short}: ${String(b).toLowerCase()}, compared with ${String(a).toLowerCase()} ${at1}. ${ProCtcae.ATTRIBUTION}` : '';
+    }
   }
 }
 
@@ -340,10 +259,6 @@ export default function Report({ go }) {
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
-  const [showRingHelp, setShowRingHelp] = useState(false);
-  const [storyOpen, setStoryOpen] = useState(false);
-  const storyRef = useRef(null);
-  useEffect(() => { const d = storyRef.current; if (!d) return; if (storyOpen && !d.open) d.showModal(); if (!storyOpen && d.open) d.close(); }, [storyOpen]);
   // Date range: the report covers check-ins from..to (indexes into the full list).
   const [range, setRange] = useState([0, Math.max(0, allCheckins.length - 1)]);
   useEffect(() => { setRange([0, Math.max(0, allCheckins.length - 1)]); }, [allCheckins.length]);
@@ -378,7 +293,7 @@ export default function Report({ go }) {
   useEffect(() => { if (checkins.length) write(); }, [from, to, allCheckins.length, allScans.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!checkins.length) return (
-    <div className="wrap"><h1>Report for your care team</h1>
+    <div className="wrap"><h1>For your care team</h1>
       <div className="card"><p>Do a check-in first, and your report will be ready.</p>
         <div className="actions" style={{ marginBottom: 0 }}><button type="button" className="btn primary" onClick={() => go('checkin')}>Start a check-in</button></div></div></div>
   );
@@ -413,6 +328,7 @@ export default function Report({ go }) {
       : hasExcludedPhysicalMeasurements(checkins)
         ? ['Sample, simulated, and unverified physical measurements are excluded from personal estimates and change flags; symptom answers are retained.', '']
         : []),
+    ...(items.length ? ['What to talk about', ...items.map((it) => `- ${it.title}: ${it.text}`), ''] : []),
     ...(out?.patient ? ['Summary', plain(out.patient), ''] : []),
     `Changes since cycle ${first.cycle} (cycle ${first.cycle} → cycle ${last.cycle})`, '',
     ...GROUPS.flatMap((g) => [g.name, ...g.rows.map((r) => `- ${r.label}: ${show(r.get(displayFirst), r.unit)} → ${show(r.get(displayLast), r.unit)}${changed.has(r.id) ? '  (changed)' : ''}`), '']),
@@ -424,6 +340,7 @@ export default function Report({ go }) {
     ...(evaLine ? [`Compared with this patient's own pattern: ${evaLine}`, ''] : []),
     ...(logged.length ? [loggedLine, ...logged.map((e) => `- ${fmtDate(e.date)}: ${eventLabel(e)}`), ''] : []),
     ...(questions.length ? ['Questions for the next visit', ...questions.map((q, k) => `${k + 1}. ${q}`), ''] : []),
+    ProCtcae.ATTRIBUTION,
     'Phone measurements are approximate and measure function, not nerves directly. Not a diagnosis.',
   ].join('\n');
   async function copy() {
@@ -431,66 +348,56 @@ export default function Report({ go }) {
     catch (_) { setCopied('Your browser blocked copying. Select the report text and copy it.'); }
   }
 
+  const items = bringUpItems({ flags, step, prevStep: twin[twin.length - 2] });
+
   return (
     <div className="wrap wide sheet-page">
       <article className="sheet">
         <section className="rp-hero" aria-label="Report summary">
-          <div className="rp-main">
-            <h1>For your oncologist{fullRange ? `, before cycle ${last.cycle + 1}` : ''}.</h1>
-            <p className="mono rp-prepared">Prepared {fmtDate(last.date)}</p>
-            <div className="rp-pills">
-              <span className="pill-field">Patient<b>{user.name}{user.mode === 'demo' ? ' (demo)' : ''}</b></span>
-              <span className="pill-field">Check-ins<b>{checkins.length}, cycles {first.cycle} to {last.cycle}</b></span>
-              {allCheckins.length > 1 ? <span className="pill-field no-print">From
-                <select aria-label="From" value={from} onChange={(e) => setRange([+e.target.value, Math.max(+e.target.value, to)])}>{allCheckins.map((c, k) => <option key={c.id} value={k}>C{c.cycle}, {fmtDate(c.date)}</option>)}</select>
-                to
-                <select aria-label="To" value={to} onChange={(e) => setRange([Math.min(from, +e.target.value), +e.target.value])}>{allCheckins.map((c, k) => <option key={c.id} value={k} disabled={k < from}>C{c.cycle}, {fmtDate(c.date)}</option>)}</select>
-              </span> : null}
-              {!fullRange && <button type="button" className="linkish" onClick={() => setRange([0, allCheckins.length - 1])}>Show everything</button>}
-            </div>
-            {eva && <p className={eva.direction === 'faster' ? 'rp-eva worse' : 'rp-eva'}><b>{eva.line}</b> Expected {eva.expected} (likely {eva.expectedLow} to {eva.expectedHigh}), this cycle {eva.actual}.</p>}
-            {logged.length > 0 && <div className="rp-logged"><p><b>{loggedLine}</b></p><ul>{logged.map((e) => <li key={e.id}>{fmtDate(e.date)}: {eventLabel(e)}</li>)}</ul></div>}
-            <p className="fine">{headline} Model uncertainty range {r0(step.scoreLow)} to {r0(step.scoreHigh)}. Experimental, unvalidated estimate; not a diagnosis, clinical confidence interval, or measured physical decline.</p>
-            <p className="rp-note">You don’t need to read this yourself. Copy it or show it at your next appointment.</p>
-            <div className="sheet-actions no-print">
-              <button type="button" className="btn primary" onClick={copy}><Icon name="copy" size={16} /> Copy report text</button>
-              {checkins.length > 1 && <button type="button" className="btn" onClick={() => setStoryOpen(true)}><Icon name="timeline" size={16} /> Cycle by cycle</button>}
-              {!HOSTED_PREVIEW && <button type="button" className="btn" onClick={() => window.print()}><Icon name="printer" size={16} /> Print</button>}
-            </div>
-            {copied && <p className="fine" role="status">{copied}</p>}
+          <h1>For your care team</h1>
+          <p className="rp-note no-print">Show this page at your appointment, or copy it into a message to your doctor or nurse.</p>
+          <p className="rp-prepared">{user.name}{user.mode === 'demo' ? ' (demo)' : ''}. Cycles {first.cycle} to {last.cycle}, {fmtDate(first.date)} to {fmtDate(last.date)}.</p>
+          <div className="sheet-actions no-print">
+            <button type="button" className="btn primary" onClick={copy}><Icon name="copy" size={16} /> Copy the text</button>
+            {!HOSTED_PREVIEW && <button type="button" className="btn" onClick={() => window.print()}><Icon name="printer" size={16} /> Print</button>}
           </div>
-          <div className="rp-rings">
-            <h2>Since the first check-in</h2>
-            <Rings step={step} start={personalFirst} />
-            <button type="button" className="linkish ring-help no-print" aria-expanded={showRingHelp} aria-controls="ring-help" onClick={() => setShowRingHelp(!showRingHelp)}>{showRingHelp ? 'Hide' : 'What do the rings mean?'}</button>
-          </div>
+          {copied && <p className="fine" role="status">{copied}</p>}
         </section>
-        {showRingHelp && <section className="score-explain" id="ring-help" aria-labelledby="se-h">
-          <h2 id="se-h">How to read the rings</h2>
-          <ul>
-            <li><b>A full ring is your starting point.</b> It’s how you were at cycle {first.cycle}, your first check-in. Outer ring is one area: walking, balance, hands, and the symptoms you rated.</li>
-            <li><b>The ring opens up as things change.</b> Each row in the key says which measures go into that ring.</li>
-            <li><b>It isn’t a grade.</b> Some change during chemo is common. The rings help you see where it’s happening, so you know what to mention.</li>
-            <li><b>It isn’t a diagnosis.</b> It doesn’t measure nerves directly or say why something changed. That’s for you and your care team.</li>
-          </ul>
+
+        {checkins.length > 1 && <section className="rp-block" aria-labelledby="rp-talk">
+          <h2 id="rp-talk">What to talk about</h2>
+          {items.length
+            ? <ul className="rp-items">{items.map((it) => <li key={it.key}><b>{it.title}</b>{it.points.map((pt) => <span key={pt}>{pt}</span>)}</li>)}</ul>
+            : <p>Nothing changed much since the first check-in.</p>}
+          <p className="rp-score">Overall score: <b>{r0(step.score)} out of 100</b> (100 is the first check-in).</p>
+        </section>}
+        {checkins.length === 1 && <p className="rp-block">This is the first check-in. Changes will show here after the next one.</p>}
+
+        {logged.length > 0 && <section className="rp-block" aria-labelledby="rp-logged">
+          <h2 id="rp-logged">Things you logged</h2>
+          <ul className="rp-items">{logged.map((e) => <li key={e.id}><b>{fmtDate(e.date)}</b><span>{eventLabel(e)}</span></li>)}</ul>
+        </section>}
+
+        {questions.length > 0 && <section className="rp-block rp-questions" aria-labelledby="rp-q">
+          <h2 id="rp-q">Questions to ask</h2>
+          <ul className="checks">{questions.map((q) => <li key={q}>{q}</li>)}</ul>
         </section>}
 
         <section className="rep-panel rep-detail" aria-labelledby="detail-h">
-        <div className="detail-head">
-          <h2 id="detail-h">Look through it yourself</h2>
-          <p><span className="opt-tag">Only if you want to.</span> This part is the detail your care team uses. Pick any measure to see it at every check-in. It’s fine to skip it.</p>
-        </div>
-        {demoMode
-          ? <p className="notice rose" role="note">Fictional demo report. Simulated measurements are used only for the demo estimate.</p>
-          : hasExcludedPhysicalMeasurements(checkins)
-            ? <p className="notice rose" role="note">Sample, simulated, and unverified physical measurements are excluded from your personal estimate and change flags. Symptom answers are retained; excluded physical values appear as not measured in charts.</p>
-            : null}
-        {checkins.length > 1 ? <Explorer key={`${from}-${to}`} checkins={displayCheckins} twin={twin} tracks={tracks} /> : <p className="headline">Pick at least two check-ins to see how things changed.</p>}
-
-        {questions.length > 0 && <section className="mgroup" aria-label="Questions">
-          <h2>Questions for the next visit</h2>
-          <ul className="checks">{questions.map((q) => <li key={q}>{q}</li>)}</ul>
-        </section>}
+        <details className="quiet rep-more">
+          <summary><span id="detail-h">See every measure</span><small>The detail your care team uses. Optional.</small></summary>
+          {allCheckins.length > 1 && <p className="rp-range no-print">Showing
+            <select aria-label="From" value={from} onChange={(e) => setRange([+e.target.value, Math.max(+e.target.value, to)])}>{allCheckins.map((c, k) => <option key={c.id} value={k}>cycle {c.cycle}, {fmtDate(c.date)}</option>)}</select>
+            to
+            <select aria-label="To" value={to} onChange={(e) => setRange([Math.min(from, +e.target.value), +e.target.value])}>{allCheckins.map((c, k) => <option key={c.id} value={k} disabled={k < from}>cycle {c.cycle}, {fmtDate(c.date)}</option>)}</select>
+          </p>}
+          {demoMode
+            ? <p className="notice rose" role="note">Fictional demo report. Simulated measurements are used only for the demo estimate.</p>
+            : hasExcludedPhysicalMeasurements(checkins)
+              ? <p className="notice rose" role="note">Sample measurements are left out of the score and the changes. Symptom answers still count.</p>
+              : null}
+          {checkins.length > 1 ? <Explorer key={`${from}-${to}`} checkins={displayCheckins} twin={twin} tracks={tracks} /> : null}
+        </details>
 
         <section className="print-summaries" aria-label="Generated report summaries">
           <h2>Report summaries</h2>
@@ -516,22 +423,17 @@ export default function Report({ go }) {
 
         <details className="quiet summary-technical">
           <summary>Every number, for the oncology team</summary>
+          <p className="fine">{headline} Model uncertainty range {r0(step.scoreLow)} to {r0(step.scoreHigh)}. Experimental, unvalidated estimate; not a diagnosis, clinical confidence interval, or measured physical decline.</p>
+          {evaLine && <p className="fine">Compared with this patient’s own pattern: {evaLine}</p>}
           <p className="fine">Function twin: an uncalibrated Kalman filter over phone measures and symptom ratings, not nerve-specific. Experimental function score per cycle (100 = first check-in; lower = more model-estimated change), with model uncertainty range: {twin.map((t) => `C${t.cycle} ${r0(t.score)} (${r0(t.scoreLow)}–${r0(t.scoreHigh)})`).join(', ')}. Changes are marked by fixed thresholds against the patient’s own first check-in. Unvalidated smartphone measures.</p>
           <div className="table-wrap"><table className="changes-table all">
             <thead><tr><th scope="col"><span className="sr-only">Measure</span></th>{checkins.map((c) => <th key={c.id} scope="col">C{c.cycle}</th>)}</tr></thead>
             <tbody>{GROUPS.flatMap((g) => g.rows).map((r) => <tr key={r.id}><th scope="row">{r.label}{r.unit ? <span className="u"> {r.unit}</span> : null}</th>{displayCheckins.map((c) => <td key={c.id}>{formatReportValue(r.get(c), r.unit)}</td>)}</tr>)}</tbody>
           </table></div>
+          <p className="fine">Sway front to back and side to side assume the phone was upright in a front trouser pocket; sway speed is the average sway frequency. {ProCtcae.ATTRIBUTION}</p>
         </details>
         <p className="fine foot">Phone measurements are approximate and measure function, not nerves directly. This is not a diagnosis.</p>
         </section>
-
-        <dialog ref={storyRef} className="sheet story-sheet" aria-labelledby="st-h" onClose={() => setStoryOpen(false)} onClick={(e) => { if (e.target === storyRef.current) setStoryOpen(false); }}>
-          {storyOpen && <>
-            <div className="sheet-top"><h2 id="st-h">Your treatment, cycle by cycle</h2><button type="button" className="btn ghost small" onClick={() => setStoryOpen(false)}>Close</button></div>
-            <p className="muted">What changed at each check-in compared with the one before it.</p>
-            <Journey checkins={displayCheckins} />
-          </>}
-        </dialog>
       </article>
     </div>
   );
