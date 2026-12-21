@@ -18,6 +18,10 @@ Add a line here in the same PR as the change.
 
 ## Dec 21, 2026
 
+- **Research-based questions and balance details** (PR 11)
+  - The check-in asks four standard questions from the US National Cancer Institute (PRO-CTCAE®): how bad numbness or tingling was at its worst, how much it got in the way, and the same two for tiredness. Answers show in Results and the care-team report.
+  - The balance test now also shows front-to-back sway, side-to-side sway, and how fast you sway. Research on chemo-related walking and balance changes found these parts change, not just the total.
+  - Fixed: the Back button on the first check-in page sometimes needed several taps to go home.
 - **Every page simplified for patients** (PR 8)
   - One "Bring this up at your next appointment" card lists what changed, with numbers, and what to do.
   - The score chart is one line with the score written on each point and a "Your start = 100" line.
