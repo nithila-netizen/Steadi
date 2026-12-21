@@ -51,7 +51,8 @@ const AREA_TITLE = { Symptoms: 'Numbness and pain', Walking: 'Walking', Balance:
  */
 export function bringUpItems({ flags = [], step = null, prevStep = null, events = [] }) {
   const out = [];
-  if (step && step.surprise === 'worse' && prevStep) {
+  // Only once the twin has learned this person's own pattern (a few cycles), so the wording is true.
+  if (step && step.personal && step.surprise === 'worse' && prevStep) {
     const text = `Dropped more than your earlier cycles predicted (${Math.round(prevStep.score)} → ${Math.round(step.score)})`;
     out.push({ key: 'score', title: 'Your score', points: [text], text });
   }

@@ -45,7 +45,7 @@ export default function Landing({ go }) {
               <div className="score-row" style={{ justifyContent: 'space-between' }}>
                 <div>
                   <div className="fine">Demo patient, cycle 6</div>
-                  <div className="score-row"><span className="score">{Math.round(last.score)}</span><span className="muted">of 100, function score</span></div>
+                  <div className="score-row"><span className="score">{Math.round(last.score)}</span><span className="muted">out of 100</span></div>
                 </div>
               </div>
               <BandChart steps={twin} selected={twin.length - 1} />

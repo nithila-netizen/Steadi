@@ -53,7 +53,7 @@ export default function Home({ go }) {
               : '100 is how your walking, balance, and hands were at your first check-in. A lower score means more change.'}</p>
             {checkins.length > 1 && <BandChart steps={twin} selected={twin.length - 1} compact />}
             {checkins.length > 1 && !items.length && <p className="ed-ok">Nothing big to bring up right now.</p>}
-            <button type="button" className="linkish" onClick={() => go('twin')}>See what changed</button>
+            {checkins.length > 1 && !items.length && <button type="button" className="linkish" onClick={() => go('twin')}>See what changed</button>}
           </div>
         </section>
       )}
