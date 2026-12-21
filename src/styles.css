@@ -1542,7 +1542,9 @@ details.chg-group { padding: 0; }
 .ci-when { margin: 6px 0 0; color: var(--ink-2); font-size: 0.95rem; }
 .ci-when summary { cursor: pointer; list-style: none; }
 .ci-when summary::-webkit-details-marker { display: none; }
-.ci-when .form-meta { margin-top: 10px; }
+.ci-when .form-meta { margin-top: 10px; grid-template-columns: minmax(0, 1fr); }
+.ci-when .form-meta dd { min-width: 0; }
+.ci-when .form-meta input[type="date"] { max-width: 12rem; }
 .fl-head { display: block; }
 .rp-hero h1 { margin: 0 0 8px; }
 .rp-block { margin: 22px 0; }
@@ -1581,3 +1583,15 @@ details.chg-group { padding: 0; }
 .ci-list li:first-child { border-top: 0; }
 label.btn { cursor: pointer; }
 label.btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Narrow phones: 11 boxes in one row are under 26px wide, too small to tap with numb fingers. Wrap to two rows, like the larger-text setting. */
+@media (max-width: 379px) {
+  .nrs-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .nrs-row button { border-bottom: 1px solid var(--line); }
+  .nrs-bands { display: none; }
+}
+
+/* Bigger tap areas without changing the look: small links, the avatar, and "More detail" rows get an invisible hit area of at least 44px. */
+.linkish, .brand, details:not(.chg-group) > summary, .lc-steps button { position: relative; }
+.linkish::after, .brand::after, details:not(.chg-group) > summary::after, .lc-steps button::after { content: ""; position: absolute; inset: -10px -4px; }
+details:not(.chg-group) > summary::after { inset: -9px 0; }

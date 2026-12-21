@@ -11,6 +11,8 @@ Add a line here in the same PR as the change.
   - Account has "Download a backup" and "Restore" for data kept on this device.
   - Once added to the home screen, the app opens without internet.
   - On-device "Sign out" is now "Close this profile", and the page says your check-ins stay on the device.
+  - On small phones (under 380px wide), the 0 to 10 rating boxes wrap into two rows so each box is big enough to tap. The check-in date box no longer gets cut off.
+  - Small links, the profile button, and "More detail" rows have a bigger tap area (at least 44px) with no change in look.
 - **Step counting checked against open walking data** (PR 7): step count error under 1% on PhysioNet recordings. Fixed half-counted steps and car rides counted as walking.
 - **Steadi Test for clinics** (PR 10): a 3-minute nurse-run check before chemo and each cycle.
 
