@@ -6,7 +6,7 @@ import { buildCheckinRecord } from '../core/checkinRecord.js';
 import { confirmationMessage } from '../core/checkinConfirmation.js';
 import { checkinsForTwin, setMeasurementSource, skipMeasurements, sourceFromMeasurements } from '../core/checkinSource.js';
 import { useStore, HOSTED_PREVIEW } from '../store.jsx';
-import { requestMotion, record, buzz } from '../lib/sensors.js';
+import { requestMotion, record, buzz, motionLikely } from '../lib/sensors.js';
 import { today } from '../lib/format.js';
 import ProCtcae from '../core/proCtcae.js';
 
@@ -55,7 +55,10 @@ function Instructions({ items }) {
 }
 
 function PreviewNote() {
-  if (!HOSTED_PREVIEW) return null;
+  if (!HOSTED_PREVIEW) {
+    if (motionLikely()) return null;
+    return <p className="notice rose" role="note">This device can’t sense movement, so this test only works on a phone. You can skip it now and still finish your check-in. Next time, open Steadi on your phone.</p>;
+  }
   return <p className="notice rose">This hosted preview can’t use your phone’s motion sensors, so choose “Use a sample instead” on this step. The tap test works for real. The full app records real walks and balance tests.</p>;
 }
 
@@ -99,6 +102,7 @@ export default function CheckIn({ go }) {
   const { checkins, addCheckin, user } = useStore();
   // Sample data is for the demo and the hosted preview. Real users only see it if a sensor fails.
   const canSample = user.mode === 'demo' || HOSTED_PREVIEW;
+  const noMotion = !HOSTED_PREVIEW && !motionLikely();
   const real = checkins.filter((c) => !c.demo);
   const lastCycle = (user.mode === 'demo' ? checkins : real).slice(-1)[0]?.cycle || 0;
   const [step, setStep] = useState(1);
@@ -278,9 +282,9 @@ export default function CheckIn({ go }) {
           </div>
           {walkRec.error && <p className="error" role="alert">{walkRec.error}</p>}
           <div className="actions">
-            <button type="button" className="btn primary" disabled={walkRec.busy} onClick={async () => { const g = await runWalk('Start walking', 'Walking… keep going at your usual pace.', (s) => Gait.analyze(s)); if (g) { set({ gait: g }); setTaskSource('gait', 'sensor'); goStep(3); } }}><Icon name="play" size={16} /> Start walking test</button>
+            <button type="button" className={noMotion ? 'btn' : 'btn primary'} disabled={walkRec.busy} onClick={async () => { const g = await runWalk('Start walking', 'Walking… keep going at your usual pace.', (s) => Gait.analyze(s)); if (g) { set({ gait: g }); setTaskSource('gait', 'sensor'); goStep(3); } }}><Icon name="play" size={16} /> Start walking test</button>
             {(canSample || walkRec.error) && <button type="button" className="btn" disabled={walkRec.busy} onClick={() => { set({ gait: Gait.analyze(Gait.synthesizeWalk({ cadence: 105 + Math.random() * 10, cv: 2 + Math.random(), seed: Date.now() % 100000 }).samples) }); setTaskSource('gait', 'sample'); goStep(3); }}>Use a sample instead</button>}
-            <button type="button" className="btn ghost" onClick={() => { skipTask(['gait'], cancelWalk); goStep(3); }}>Skip this test</button>
+            <button type="button" className={noMotion ? 'btn primary' : 'btn ghost'} onClick={() => { skipTask(['gait'], cancelWalk); goStep(3); }}>Skip this test</button>
           </div>
           </div>
         </section>
@@ -305,9 +309,9 @@ export default function CheckIn({ go }) {
             </div>
             {balRec.error && <p className="error" role="alert">{balRec.error}</p>}
             <div className="actions">
-            <button type="button" className="btn primary" disabled={balRec.busy} onClick={async () => { const b = await runBal('Feet together. Stand still.', 'Standing still… hold on to the wall if you need to.', (s) => Gait.analyzeBalance(s, { trimSeconds: 1 })); if (b) { set({ balance: b }); setTaskSource('balance', 'sensor'); goStep(4); } }}><Icon name="play" size={16} /> Start balance test</button>
+            <button type="button" className={noMotion ? 'btn' : 'btn primary'} disabled={balRec.busy} onClick={async () => { const b = await runBal('Feet together. Stand still.', 'Standing still… hold on to the wall if you need to.', (s) => Gait.analyzeBalance(s, { trimSeconds: 1 })); if (b) { set({ balance: b }); setTaskSource('balance', 'sensor'); goStep(4); } }}><Icon name="play" size={16} /> Start balance test</button>
             {(canSample || balRec.error) && <button type="button" className="btn" disabled={balRec.busy} onClick={() => { set({ balance: Gait.analyzeBalance(Gait.synthesizeStand({ sway: 0.03 + Math.random() * 0.02, seed: Date.now() % 100000, seconds: 20 }).samples, { trimSeconds: 1 }) }); setTaskSource('balance', 'sample'); goStep(4); }}>Use a sample instead</button>}
-            <button type="button" className="btn ghost" onClick={() => { skipTask(['balance'], cancelBalance); goStep(4); }}>Skip balance test</button>
+            <button type="button" className={noMotion ? 'btn primary' : 'btn ghost'} onClick={() => { skipTask(['balance'], cancelBalance); goStep(4); }}>Skip balance test</button>
             </div>
           </div>
         </section>
