@@ -300,7 +300,7 @@ function synthesizeWalk(opt = {}) {
 
 /* ---------- Standing balance (feet together, eyes open) ---------- */
 /**
- * analyzeBalance(samples) -> { ok, swayRms, swayPeak, durationSec } or { ok:false, reason }
+ * analyzeBalance(samples) -> { ok, swayRms, swayPeak, swayApRms, swayMlRms, swayFreqHz, durationSec } or { ok:false, reason }
  * Phone in front pocket while standing still. Sway = RMS of acceleration
  * deviation from its slow-moving mean (all three axes combined), in m/s^2.
  * Larger = more body sway. Only meaningful compared with the same person's earlier tests.
@@ -327,7 +327,52 @@ function analyzeBalance(samples, opts = {}) {
     const w = analyze(clean, { trimSeconds: trim });
     if ((w.ok && w.steps >= 10 && w.stepRegularity > 0.5) || rms > 2.5) return { ok: false, reason: 'It looks like you were walking. Please stand still with feet together for this test.' };
   }
-  return { ok: true, swayRms: +rms.toFixed(3), swayPeak: +peak.toFixed(2), durationSec: +((b - a) / FS).toFixed(1) };
+  return { ok: true, swayRms: +rms.toFixed(3), swayPeak: +peak.toFixed(2), ...swayParts(axes, devs, a, b), durationSec: +((b - a) / FS).toFixed(1) };
+}
+
+const dot3 = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const norm3 = (u) => { const n = Math.hypot(u[0], u[1], u[2]); return n ? u.map((x) => x / n) : null; };
+const cross3 = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+
+/**
+ * Splits standing sway into front-to-back and side-to-side, and finds how fast it sways.
+ * Published wearable studies of chemo-related neuropathy report changes in these parts of
+ * sway rather than in overall size alone (front-to-back size; sway frequency).
+ * Assumes the phone is upright in a front trouser pocket: the screen faces the thigh, so the
+ * phone's z axis (through the screen) points forward or backward. If the phone is lying more
+ * than ~60° from upright, the split is left out (null); the sway speed is still reported.
+ * - swayApRms, swayMlRms: m/s^2, same scale as swayRms.
+ * - swayFreqHz: mean frequency of horizontal sway between 0.1 and 3 Hz.
+ */
+function swayParts(axes, devs, a, b) {
+  const n = b - a;
+  const g = norm3(axes.map((x) => mean(x.slice(a, b))));
+  if (!g) return { swayApRms: null, swayMlRms: null, swayFreqHz: null };
+  // Forward direction: the phone's z axis with its vertical part removed.
+  const zIn = [-g[2] * g[0], -g[2] * g[1], 1 - g[2] * g[2]];
+  const zLen = Math.hypot(...zIn);
+  const split = zLen >= 0.5;
+  const ap = split ? zIn.map((x) => x / zLen) : norm3(cross3(g, Math.abs(g[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const ml = cross3(g, ap);
+  const row = (i) => [devs[0][i], devs[1][i], devs[2][i]];
+  let sAp = 0, sMl = 0;
+  for (let i = 0; i < n; i++) { const d = row(i); sAp += dot3(d, ap) ** 2; sMl += dot3(d, ml) ** 2; }
+  // Frequency from the raw horizontal signal (mean removed), so slow sway is not filtered out.
+  const raw = (dir) => { const x = Array.from({ length: n }, (_, i) => dot3([axes[0][a + i], axes[1][a + i], axes[2][a + i]], dir)); const m = mean(x); return x.map((v) => v - m); };
+  const hx = raw(ap), hy = raw(ml);
+  let sumP = 0, sumFP = 0;
+  const dur = n / FS;
+  for (let k = Math.max(1, Math.ceil(0.1 * dur)); k <= Math.floor(3 * dur); k++) {
+    const f = k / dur; let re1 = 0, im1 = 0, re2 = 0, im2 = 0;
+    for (let i = 0; i < n; i++) { const w = (2 * Math.PI * k * i) / n, c = Math.cos(w), s = Math.sin(w); re1 += hx[i] * c; im1 -= hx[i] * s; re2 += hy[i] * c; im2 -= hy[i] * s; }
+    const p = re1 * re1 + im1 * im1 + re2 * re2 + im2 * im2;
+    sumP += p; sumFP += f * p;
+  }
+  return {
+    swayApRms: split ? +Math.sqrt(sAp / n).toFixed(3) : null,
+    swayMlRms: split ? +Math.sqrt(sMl / n).toFixed(3) : null,
+    swayFreqHz: sumP > 0 ? +(sumFP / sumP).toFixed(2) : null,
+  };
 }
 
 function synthesizeStand(opt = {}) {

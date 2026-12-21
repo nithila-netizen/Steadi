@@ -10,6 +10,7 @@ import { useStore, HOSTED_PREVIEW } from '../store.jsx';
 import { writeReport } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import { formatReportCategory, formatReportValue, isMissingReportValue } from '../core/reportFormat.js';
+import ProCtcae from '../core/proCtcae.js';
 import { reportInputDescription } from '../core/reportWording.js';
 
 /*
@@ -29,6 +30,9 @@ const GROUPS = [
   ] },
   { name: 'Balance', tone: 'forest', rows: [
     { id: 'sway', short: 'standing sway', label: 'Sway, standing still', unit: 'index', get: (c) => (c.balance?.ok ? +(c.balance.swayRms * 100).toFixed(1) : null) },
+    { id: 'sway-ap', short: 'front-to-back sway', label: 'Sway, front to back', unit: 'index', get: (c) => (c.balance?.ok && c.balance.swayApRms != null ? +(c.balance.swayApRms * 100).toFixed(1) : null) },
+    { id: 'sway-ml', short: 'side-to-side sway', label: 'Sway, side to side', unit: 'index', get: (c) => (c.balance?.ok && c.balance.swayMlRms != null ? +(c.balance.swayMlRms * 100).toFixed(1) : null) },
+    { id: 'sway-freq', short: 'sway speed', label: 'Sway speed', unit: 'per second', get: (c) => (c.balance?.ok && c.balance.swayFreqHz != null ? c.balance.swayFreqHz : null) },
     { id: 'romberg', short: 'eyes-closed sway', label: 'Sway with eyes closed, vs. eyes open', unit: '×', get: (c) => (c.balance?.ok && c.balanceClosed?.ok ? +(c.balanceClosed.swayRms / c.balance.swayRms).toFixed(1) : null) },
   ] },
   { name: 'Hands', tone: 'rose', rows: [
@@ -41,13 +45,14 @@ const GROUPS = [
     { id: 'handsNumb', short: 'hand numbness', label: 'Numbness or tingling, hands', unit: '/10', get: (c) => c.symptoms?.handsNumb ?? 0 },
     { id: 'feetPain', short: 'foot pain', label: 'Burning or pain, feet', unit: '/10', get: (c) => c.symptoms?.feetPain ?? 0 },
     { id: 'falls', short: 'falls', label: 'Falls since last check-in', unit: '', get: (c) => FALLS[c.falls] || 'None' },
+    ...ProCtcae.ITEMS.map((x) => ({ id: `pro-${x.id}`, short: x.short.toLowerCase(), label: `${x.short} (PRO-CTCAE)`, unit: '', get: (c) => ProCtcae.answerWord(c, x.id) })),
   ] },
 ];
 const plain = (t) => t.replace(/than at baseline/g, 'than at your first check-in').replace(/\(baseline:? /g, '(first check-in: ').replace(/× baseline/g, '× your first check-in').replace(/ since the last check-in/g, '');
 const show = formatReportValue;
 
 /* ---------- Explore: pick a measure, see it as a line across every check-in ---------- */
-const CATS = { buttons: ['No', 'Yes'], falls: ['None', 'Near-fall', 'Fall'] };
+const CATS = { buttons: ['No', 'Yes'], falls: ['None', 'Near-fall', 'Fall'], ...Object.fromEntries(ProCtcae.ITEMS.map((x) => [`pro-${x.id}`, x.scale])) };
 const num = (id, v) => {
   if (isMissingReportValue(v)) return null;
   return CATS[id] ? CATS[id].indexOf(v) : v;
@@ -65,6 +70,9 @@ function describe(id, a, b, c1) {
     case 'regularity': return `Your steps scored ${b} for evenness, compared with ${a} ${at1}. 1 would mean every step is exactly alike.`;
     case 'hesitations': return `You paused ${b === 0 ? 'no times' : b === 1 ? 'once' : `${b} times`} during the 30-second walk, compared with ${a === 0 ? 'none' : a} ${at1}.`;
     case 'sway': { const x = times(b, a); return x && x !== 1 ? `Standing still, you swayed ${x} times as much as ${at1}.` : `Standing still, you swayed about the same as ${at1}.`; }
+    case 'sway-ap': { const x = times(b, a); return x && x !== 1 ? `Standing still, you swayed front to back ${x} times as much as ${at1}.` : `Standing still, you swayed front to back about the same as ${at1}.`; }
+    case 'sway-ml': { const x = times(b, a); return x && x !== 1 ? `Standing still, you swayed side to side ${x} times as much as ${at1}.` : `Standing still, you swayed side to side about the same as ${at1}.`; }
+    case 'sway-freq': return `Standing still, you swayed back and forth about ${b} times a second, compared with ${a} ${at1}.`;
     case 'romberg': return `With your eyes closed you swayed ${b} times as much as with them open. ${at1[0].toUpperCase() + at1.slice(1)} it was ${a} times.`;
     case 'tap-right': return `Your right hand tapped ${b} times a second, compared with ${a} ${at1}.`;
     case 'tap-left': return `Your left hand tapped ${b} times a second, compared with ${a} ${at1}.`;
@@ -73,7 +81,10 @@ function describe(id, a, b, c1) {
     case 'handsNumb': return `You rated numbness or tingling in your hands ${b} out of 10, compared with ${a} ${at1}.`;
     case 'feetPain': return `You rated burning or pain in your feet ${b} out of 10, compared with ${a} ${at1}.`;
     case 'falls': return b === 'None' ? 'No falls or near-falls since the last check-in.' : `You had a ${b.toLowerCase()} since the last check-in.`;
-    default: return '';
+    default: {
+      const item = ProCtcae.ITEMS.find((x) => `pro-${x.id}` === id);
+      return item ? `${item.short}: ${String(b).toLowerCase()}, compared with ${String(a).toLowerCase()} ${at1}. ${ProCtcae.ATTRIBUTION}` : '';
+    }
   }
 }
 
@@ -329,6 +340,7 @@ export default function Report({ go }) {
     ...(evaLine ? [`Compared with this patient's own pattern: ${evaLine}`, ''] : []),
     ...(logged.length ? [loggedLine, ...logged.map((e) => `- ${fmtDate(e.date)}: ${eventLabel(e)}`), ''] : []),
     ...(questions.length ? ['Questions for the next visit', ...questions.map((q, k) => `${k + 1}. ${q}`), ''] : []),
+    ProCtcae.ATTRIBUTION,
     'Phone measurements are approximate and measure function, not nerves directly. Not a diagnosis.',
   ].join('\n');
   async function copy() {
@@ -418,6 +430,7 @@ export default function Report({ go }) {
             <thead><tr><th scope="col"><span className="sr-only">Measure</span></th>{checkins.map((c) => <th key={c.id} scope="col">C{c.cycle}</th>)}</tr></thead>
             <tbody>{GROUPS.flatMap((g) => g.rows).map((r) => <tr key={r.id}><th scope="row">{r.label}{r.unit ? <span className="u"> {r.unit}</span> : null}</th>{displayCheckins.map((c) => <td key={c.id}>{formatReportValue(r.get(c), r.unit)}</td>)}</tr>)}</tbody>
           </table></div>
+          <p className="fine">Sway front to back and side to side assume the phone was upright in a front trouser pocket; sway speed is the average sway frequency. {ProCtcae.ATTRIBUTION}</p>
         </details>
         <p className="fine foot">Phone measurements are approximate and measure function, not nerves directly. This is not a diagnosis.</p>
         </section>

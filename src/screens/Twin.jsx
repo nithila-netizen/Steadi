@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import ProCtcae from '../core/proCtcae.js';
 import Icon from '../components/Icon.jsx';
 import { BandChart, Sparkline, DualTimeline } from '../components/Viz.jsx';
 import FunctionTwin from '../core/twin.js';
@@ -46,10 +47,14 @@ const METRICS = [
   { name: 'Step evenness', unit: 'of 1', get: (c) => (c.gait?.ok ? c.gait.stepRegularity : null), hint: 'Closer to 1 is more even', min: 0, max: 1 },
   { name: 'Step timing variation', unit: '%', get: (c) => (c.gait?.ok ? c.gait.stepTimeCV : null), hint: 'Higher means less steady timing' },
   { name: 'Standing sway', unit: 'index', get: (c) => (c.balance?.ok ? +(c.balance.swayRms * 100).toFixed(1) : null), hint: 'Higher means more wobble' },
+  { name: 'Sway, front to back', unit: 'index', get: (c) => (c.balance?.ok && c.balance.swayApRms != null ? +(c.balance.swayApRms * 100).toFixed(1) : null), hint: 'Higher means more forward and back wobble' },
+  { name: 'Sway, side to side', unit: 'index', get: (c) => (c.balance?.ok && c.balance.swayMlRms != null ? +(c.balance.swayMlRms * 100).toFixed(1) : null), hint: 'Higher means more side to side wobble' },
+  { name: 'Sway speed', unit: 'per second', get: (c) => (c.balance?.ok && c.balance.swayFreqHz != null ? c.balance.swayFreqHz : null), hint: 'How many times a second you sway back and forth' },
   { name: 'Eyes-closed sway', unit: '× eyes open', get: (c) => (c.balance?.ok && c.balanceClosed?.ok ? +(c.balanceClosed.swayRms / c.balance.swayRms).toFixed(2) : null), hint: 'Higher means you rely more on your eyes' },
   { name: 'Tapping speed', unit: 'taps/s', get: tapRate, hint: 'Average of both hands' },
   { name: 'Feet symptoms', unit: '/10', get: (c) => Math.max(c.symptoms?.feetNumb || 0, c.symptoms?.feetPain || 0), hint: 'Your own rating', min: 0, max: 10 },
   { name: 'Hand symptoms', unit: '/10', get: (c) => c.symptoms?.handsNumb || 0, hint: 'Your own rating', min: 0, max: 10 },
+  ...ProCtcae.ITEMS.map((x) => ({ name: x.short, unit: '', get: (c) => c.proCtcae?.[x.id] ?? null, fmt: (v) => (v == null ? '—' : x.scale[v]), hint: `Your answer, from ${x.scale[0].toLowerCase()} to ${x.scale[4].toLowerCase()}`, min: 0, max: 4 })),
 ];
 
 function sourceKind(checkin) {
@@ -155,7 +160,7 @@ export default function Twin({ go }) {
           return (
             <div className="card trend" key={m.name}>
               <h3>{m.name}</h3>
-              <div><span className="val">{vals[i] ?? '—'}</span> <span className="muted">{m.unit}</span></div>
+              <div><span className="val">{m.fmt ? m.fmt(vals[i]) : vals[i] ?? '—'}</span> <span className="muted">{m.unit}</span></div>
               <p className="fine" style={{ margin: 0 }}>{m.hint}</p>
               <Sparkline values={vals} selected={i} min={m.min} max={m.max} label={`${m.name}: ${vals.map((v) => v ?? 'none').join(', ')}`} />
             </div>
