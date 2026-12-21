@@ -19,6 +19,17 @@ export function primeSpeech() {
   try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
 }
 
+/**
+ * Best guess, before asking, whether this device can record a walk: a phone or tablet over https.
+ * Laptops expose DeviceMotionEvent but never fire it, so a touch screen is required too.
+ */
+export function motionLikely() {
+  try {
+    return !!window.isSecureContext && typeof DeviceMotionEvent !== 'undefined'
+      && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+  } catch (_) { return false; }
+}
+
 export async function requestMotion({ signal } = {}) {
   throwIfAborted(signal);
   primeSpeech();

@@ -132,6 +132,22 @@ export function StoreProvider({ children }) {
     setCheckins((list) => [...list.filter((x) => !(x.cycle === c.cycle && x.date === c.date) && x.id !== c.id), c].sort(byCycle));
   }, [user]);
 
+  const removeCheckin = useCallback(async (id) => {
+    if (user?.mode === 'cloud') { const { error: e } = await supabase.from('records').delete().eq('id', id); if (e) throw new Error(e.message); }
+    setCheckins((list) => list.filter((x) => x.id !== id));
+  }, [user]);
+
+  // Backup and restore for on-device profiles, whose data lives only in this browser.
+  const exportData = useCallback(() => ({ app: 'steadi', version: 1, exportedAt: new Date().toISOString(), name: user?.name, checkins, scans, events, schedule }), [user, checkins, scans, events, schedule]);
+  const restoreData = useCallback((d) => {
+    if (!d || d.app !== 'steadi' || !Array.isArray(d.checkins)) throw new Error('That file isn’t a Steadi backup.');
+    const ok = (x) => x && typeof x === 'object' && typeof x.id === 'string' && typeof x.date === 'string';
+    setCheckins(d.checkins.filter(ok).sort(byCycle));
+    setScans((d.scans || []).filter(ok).sort(byDate));
+    setEvents((d.events || []).filter(ok).sort(byDate));
+    setScheduleState(cleanSchedule(d.schedule));
+  }, []);
+
   const saveScan = useCallback(async (s) => {
     if (user?.mode === 'cloud') await cloudUpsert('scan', s);
     setScans((list) => [...list.filter((x) => x.id !== s.id), s].sort(byDate));
@@ -164,7 +180,7 @@ export function StoreProvider({ children }) {
     setCheckins([]); setScans([]); setEvents([]); setScheduleState([]);
   }, [user]);
 
-  const value = useMemo(() => ({ status, user, checkins, scans, schedule, events, error, setError, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, saveScan, removeScan, setSchedule, addEvent, removeEvent, deleteAll }),
-    [status, user, checkins, scans, schedule, events, error, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, saveScan, removeScan, setSchedule, addEvent, removeEvent, deleteAll]);
+  const value = useMemo(() => ({ status, user, checkins, scans, schedule, events, error, setError, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, removeCheckin, exportData, restoreData, saveScan, removeScan, setSchedule, addEvent, removeEvent, deleteAll }),
+    [status, user, checkins, scans, schedule, events, error, signUp, signIn, continueOnDevice, startDemo, signOut, addCheckin, removeCheckin, exportData, restoreData, saveScan, removeScan, setSchedule, addEvent, removeEvent, deleteAll]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

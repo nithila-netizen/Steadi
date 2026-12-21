@@ -9,6 +9,8 @@ import { useStore } from '../store.jsx';
 import { changeRow, AREAS_ORDER, bringUpItems } from '../lib/changes.js';
 import { eventsSince } from '../core/schedule.js';
 import BringUp from '../components/BringUp.jsx';
+import { useConfirm } from '../components/Confirm.jsx';
+import { fmtDate } from '../lib/format.js';
 
 function tapRate(c) {
   const t = c.tapping; if (!t) return null;
@@ -73,7 +75,9 @@ function sourceDescription(checkin) {
 }
 
 export default function Twin({ go }) {
-  const { checkins, scans, user, events } = useStore();
+  const { checkins, scans, user, events, removeCheckin } = useStore();
+  const confirm = useConfirm();
+  const k0 = (c) => c.id === checkins[0]?.id;
   const demoMode = user?.mode === 'demo';
   const twinInputs = useMemo(
     () => checkinsForTwin(checkins, demoMode),
@@ -171,6 +175,19 @@ export default function Twin({ go }) {
         <DualTimeline tumor={tumor} twin={twin} />
       </section>
       </details>}
+
+      <details className="more tw-more">
+        <summary>Your check-ins</summary>
+        <p className="muted">Saved one by mistake? Delete it and check in again.</p>
+        <ul className="ci-list">
+          {[...checkins].reverse().map((c) => (
+            <li key={c.id}>
+              <span><b>Cycle {c.cycle}</b> {fmtDate(c.date)}{k0(c) ? ' (your starting point)' : ''}</span>
+              {!demoMode && <button type="button" className="linkish" aria-label={`Delete the cycle ${c.cycle} check-in from ${fmtDate(c.date)}`} onClick={async () => { if (await confirm(`Delete your cycle ${c.cycle} check-in from ${fmtDate(c.date)}? This can’t be undone.`, 'Delete check-in', true)) await removeCheckin(c.id); }}><Icon name="trash" size={16} /> Delete</button>}
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <details className="more tw-more">
         <summary>How the score works</summary>

@@ -5,7 +5,25 @@ import { useState } from 'react';
 import { readPrefs, savePrefs } from '../lib/prefs.js';
 
 export default function Account({ go }) {
-  const { user, signOut, deleteAll, checkins, scans } = useStore();
+  const { user, signOut, deleteAll, checkins, scans, exportData, restoreData } = useStore();
+  const [backupMsg, setBackupMsg] = useState('');
+  function backup() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(exportData(), null, 2)], { type: 'application/json' }));
+    a.download = `steadi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setBackupMsg('Backup downloaded. Keep the file somewhere safe, like your email or cloud storage.');
+  }
+  async function restore(e) {
+    const file = e.target.files?.[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const d = JSON.parse(await file.text());
+      if (!(await confirm(`Replace what’s here with the backup from ${d.exportedAt ? new Date(d.exportedAt).toLocaleDateString() : 'that file'}? It has ${d.checkins?.length ?? 0} check-ins.`, 'Restore backup', true))) return;
+      restoreData(d); setBackupMsg('Backup restored.');
+    } catch (err) { setBackupMsg(err instanceof SyntaxError ? 'That file isn’t a Steadi backup.' : err.message); }
+  }
   const confirm = useConfirm();
   const [prefs, setPrefs] = useState(readPrefs());
   const toggleBig = () => { const p = { ...prefs, big: !prefs.big }; setPrefs(p); savePrefs(p); };
@@ -16,13 +34,22 @@ export default function Account({ go }) {
       <section className="card">
         <div className="score-row" style={{ gap: 14 }}><span className="avatar" style={{ width: 52, height: 52, fontSize: '1.4rem' }}>{user.name[0]?.toUpperCase()}</span>
           <div><h3 style={{ margin: 0 }}>{user.name}</h3><p className="muted" style={{ margin: 0 }}>{user.email || (user.mode === 'demo' ? 'Demo patient' : 'Profile on this device')}</p></div></div>
-        <p style={{ marginTop: 14 }}>{checkins.length} check-ins and {scans.length} scan reports. {where}</p>
+        <p style={{ marginTop: 14 }}>{checkins.length} check-in{checkins.length === 1 ? '' : 's'} and {scans.length} scan report{scans.length === 1 ? '' : 's'}. {where}</p>
         {user.mode === 'device' && CLOUD_ENABLED && <p className="notice">Want your data on every device? Create an account. Your on-device check-ins stay here.</p>}
         <div className="actions" style={{ marginBottom: 0 }}>
           <button type="button" className="btn" onClick={async () => { await signOut(); go('welcome'); }}><Icon name="logout" size={18} /> {user.mode === 'demo' ? 'Leave the demo' : 'Sign out'}</button>
           {user.mode !== 'demo' && <button type="button" className="btn danger" onClick={async () => { if (await confirm('Delete every check-in and scan report? This can’t be undone.', 'Delete everything', true)) await deleteAll(); }}><Icon name="trash" size={18} /> Delete all my data</button>}
         </div>
       </section>
+      {user.mode === 'device' && <section className="card">
+        <h3>Back up your data</h3>
+        <p className="muted">Your check-ins are saved only in this browser. Download a backup now and then, so you don’t lose them if you clear your browser or change phones.</p>
+        <div className="actions" style={{ marginBottom: 0 }}>
+          <button type="button" className="btn" onClick={backup}><Icon name="download" size={18} /> Download a backup</button>
+          <label className="btn ghost">Restore from a backup<input type="file" accept="application/json,.json" className="sr-only" onChange={restore} /></label>
+        </div>
+        {backupMsg && <p className="fine" role="status">{backupMsg}</p>}
+      </section>}
       <section className="card">
         <h3>Easier to see and tap</h3>
         <p className="muted">Larger text and bigger buttons. Helpful if your fingertips are numb or your eyes are tired.</p>
