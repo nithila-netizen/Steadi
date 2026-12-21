@@ -25,6 +25,7 @@ const P = {
   play: 'M7 4l13 8-13 8z',
   alert: 'M12 3 2 20h20zM12 10v4M12 17v.5',
   timeline: 'M3 12h18M7 12v-4M12 12v6M17 12v-5',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
 };
 export default function Icon({ name, size = 22, stroke = 1.9, className = '', label }) {
   return (

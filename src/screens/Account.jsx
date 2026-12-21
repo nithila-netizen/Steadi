@@ -25,13 +25,17 @@ export default function Account({ go }) {
       </section>
       <section className="card">
         <h3>Easier to see and tap</h3>
-        <p className="muted">Larger text and bigger buttons, including the 0 to 10 rating buttons. Helpful if your fingertips are numb or your eyes are tired.</p>
+        <p className="muted">Larger text and bigger buttons. Helpful if your fingertips are numb or your eyes are tired.</p>
         <button type="button" className="btn" role="switch" aria-checked={!!prefs.big} onClick={toggleBig}>{prefs.big ? 'Larger text and buttons: on' : 'Larger text and buttons: off'}</button>
       </section>
       <section className="card">
+        <h3>Put Steadi on your home screen</h3>
+        <p className="muted">It then opens like an app. iPhone: in Safari, tap Share, then “Add to Home Screen”. Android: in Chrome, tap the menu, then “Add to Home screen”.</p>
+      </section>
+      <section className="card">
         <h3>About this app</h3>
-        <p className="muted">Steadi is a prototype built for Gator Hack V. It isn’t a medical device and hasn’t been clinically validated. It measures walking, balance, and hand function, which can change for many reasons. Only your care team can tell what a change means.</p>
-        <p className="muted">AI: Gemma 4 (gemma-4-26b-a4b-it) reads radiology reports and writes the plain-language explanations. The measurements, change flags, and twin are fixed code, not AI.</p>
+        <p className="muted">Steadi is an early prototype, not a medical device, and it hasn’t been clinically validated. It measures walking, balance, and hand function, which can change for many reasons. Only your care team can tell what a change means.</p>
+        <p className="fine">Gemma 4 reads radiology reports and writes the plain-language explanations. The measurements and the score are fixed code, not AI.</p>
       </section>
     </div>
   );

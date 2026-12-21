@@ -18,7 +18,7 @@ const PRIVATE = ['home', 'checkin', 'twin', 'scans', 'report', 'account', 'senso
 const NAV = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'checkin', label: 'Check in', icon: 'plus', cta: true },
-  { id: 'twin', label: 'My twin', icon: 'timeline' },
+  { id: 'twin', label: 'Results', icon: 'timeline' },
   { id: 'report', label: 'Share', icon: 'report' },
 ];
 const readHash = () => (location.hash || '').replace(/^#\/?/, '') || '';
@@ -73,7 +73,7 @@ export default function App() {
       {v !== 'welcome' && <div className="app-meadow" aria-hidden="true" />}
       {!signedIn && <footer className="site-foot"><div className="wrap wide"><p className="fine">Early prototype. Not a medical device and not clinically validated. Explanations by Gemma 4. Measurements are approximate and only meaningful compared with your own earlier check-ins.</p></div></footer>}
 
-      {signedIn && (
+      {signedIn && v !== 'checkin' && (
         <nav className="tabbar" aria-label="Sections">
           <div className="tabbar-inner">
             {NAV.map((n) => <button key={n.id} type="button" className={n.cta ? 'cta' : ''} aria-current={v === n.id ? 'page' : undefined} onClick={() => go(n.id)}><span className="ic"><Icon name={n.icon} size={22} /></span>{n.label}</button>)}
