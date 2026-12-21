@@ -13,8 +13,8 @@ const plan = [
   { cadence: 95, cv: 5.0, asym: 6, pauses: 1, sway: 0.085, wob: 2, closed: 2.8, tap: 3.9, feet: 6, hands: 4, pain: 4, buttons: true, falls: 'near' },
   { cadence: 92, cv: 5.8, asym: 8, pauses: 2, sway: 0.100, wob: 3, closed: 3.1, tap: 3.7, feet: 7, hands: 4, pain: 4, buttons: true, falls: 'near' },
 ];
-// PRO-CTCAE answers (0-4) per cycle: numbness worst, numbness interference, tiredness worst, tiredness interference.
-const proPlan = [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 2, 1], [2, 1, 2, 1], [3, 2, 2, 2], [3, 3, 3, 2]];
+// PRO-CTCAE answers (0-4) per cycle: numbness getting in the way, tiredness at worst.
+const proPlan = [[0, 1], [0, 1], [1, 2], [1, 2], [2, 2], [3, 3]];
 function iso(d) { return d.toISOString().slice(0, 10); }
 export function buildDemoCheckins() {
   const today = new Date();
@@ -26,7 +26,7 @@ export function buildDemoCheckins() {
       id: `demo-${i + 1}`, demo: true, cycle: i + 1, date: iso(d),
       symptoms: { feetNumb: p.feet, handsNumb: p.hands, feetPain: p.pain },
       buttons: p.buttons, falls: p.falls,
-      proCtcae: { numbSeverity: proPlan[i][0], numbInterference: proPlan[i][1], fatigueSeverity: proPlan[i][2], fatigueInterference: proPlan[i][3] },
+      proCtcae: { numbInterference: proPlan[i][0], fatigueSeverity: proPlan[i][1] },
       gait: Gait.analyze(walk.samples), balance: Gait.analyzeBalance(stand.samples, { trimSeconds: 1 }),
       balanceClosed: Gait.analyzeBalance(Gait.synthesizeStand({ sway: p.sway * p.closed, wobbles: p.wob, seed: 300 + i, seconds: 20 }).samples, { trimSeconds: 1 }),
       tapping: { right: Gait.analyzeTapping(Gait.synthesizeTaps({ rate: p.tap, cv: 14 + i * 2, missRate: 0.02 + i * 0.01, seed: 400 + i }), 10), left: Gait.analyzeTapping(Gait.synthesizeTaps({ rate: p.tap * 0.92, cv: 15 + i * 2, missRate: 0.03 + i * 0.01, seed: 500 + i }), 10) },

@@ -28,7 +28,6 @@ function Scale({ id, label, value, onChange }) {
     </fieldset>
   );
 }
-const QS_VALUES = (d) => [d.symptoms.feetNumb, d.symptoms.handsNumb, d.symptoms.feetPain, d.buttons, d.falls, ...ProCtcae.ITEMS.map((x) => d.proCtcae[x.id])];
 
 function Options({ label, options, value, onChange }) {
   return (
@@ -203,27 +202,31 @@ export default function CheckIn({ go }) {
       <div className="progress" aria-hidden="true">{STEP_NAMES.map((n, i) => <span key={n} className={i < step ? 'on' : ''} />)}</div>
 
       {step === 1 && (() => {
+        const pro = (x) => ({
+          id: x.id, value: d.proCtcae[x.id], title: x.text,
+          body: <Options label={x.short} value={d.proCtcae[x.id]} onChange={(v) => setD((y) => ({ ...y, proCtcae: { ...y.proCtcae, [x.id]: v } }))} options={x.scale.map((t, i) => [i, t])} />,
+        });
+        const numb = ProCtcae.ITEMS.find((x) => x.id === 'numbInterference'), tired = ProCtcae.ITEMS.find((x) => x.id === 'fatigueSeverity');
         const QS = [
-          { short: 'Numbness or tingling, feet', ans: `${d.symptoms.feetNumb}/10`, title: 'Rate the numbness or tingling in your feet over the past 7 days.', body: <Scale id="feet" label="Numbness or tingling in my feet" value={d.symptoms.feetNumb} onChange={(v) => sym('feetNumb', v)} /> },
-          { short: 'Numbness or tingling, hands', ans: `${d.symptoms.handsNumb}/10`, title: 'Rate the numbness or tingling in your hands over the past 7 days.', body: <Scale id="hands" label="Numbness or tingling in my hands" value={d.symptoms.handsNumb} onChange={(v) => sym('handsNumb', v)} /> },
-          { short: 'Burning or pain, feet', ans: `${d.symptoms.feetPain}/10`, title: 'Rate any burning or pain in your feet over the past 7 days.', body: <Scale id="pain" label="Burning or pain in my feet" value={d.symptoms.feetPain} onChange={(v) => sym('feetPain', v)} /> },
-          { short: 'Fine hand tasks', ans: d.buttons == null ? '' : d.buttons ? 'Yes' : 'No', title: 'Have you had trouble with buttons, zips, or picking up small objects?', body: <Options label="Trouble with fine hand tasks" value={d.buttons} onChange={(v) => set({ buttons: v })} options={[[false, 'No'], [true, 'Yes']]} /> },
-          { short: 'Falls', ans: { none: 'None', near: 'Near-fall', fall: 'Fall' }[d.falls] || '', title: 'Since your last check-in, have you fallen or tripped?', body: (<>
+          { id: 'feet', value: d.symptoms.feetNumb, scale10: true, title: 'Rate the numbness or tingling in your feet over the past 7 days.', body: <Scale id="feet" label="Numbness or tingling in my feet" value={d.symptoms.feetNumb} onChange={(v) => sym('feetNumb', v)} /> },
+          { id: 'hands', value: d.symptoms.handsNumb, scale10: true, title: 'Rate the numbness or tingling in your hands over the past 7 days.', body: <Scale id="hands" label="Numbness or tingling in my hands" value={d.symptoms.handsNumb} onChange={(v) => sym('handsNumb', v)} /> },
+          // NCI's own skip rule: the "get in the way" question is only asked when there is some numbness.
+          ...(ProCtcae.asksNumbInterference(d.symptoms) ? [pro(numb)] : []),
+          { id: 'pain', value: d.symptoms.feetPain, scale10: true, title: 'Rate any burning or pain in your feet over the past 7 days.', body: <Scale id="pain" label="Burning or pain in my feet" value={d.symptoms.feetPain} onChange={(v) => sym('feetPain', v)} /> },
+          { id: 'buttons', value: d.buttons, title: 'Have you had trouble with buttons, zips, or picking up small objects?', body: <Options label="Trouble with fine hand tasks" value={d.buttons} onChange={(v) => set({ buttons: v })} options={[[false, 'No'], [true, 'Yes']]} /> },
+          pro(tired),
+          { id: 'falls', value: d.falls, title: 'Since your last check-in, have you fallen or tripped?', body: (<>
             <Options label="Falls since last check-in" value={d.falls} onChange={(v) => set({ falls: v })} options={[['none', 'No falls or trips'], ['near', 'Tripped or caught myself'], ['fall', 'Fell']]} />
             {d.falls === 'fall' && <p className="notice red" style={{ marginTop: 14 }}>If you fell and were hurt, or your numbness came on suddenly, call your care team today rather than waiting for your next visit.</p>}
           </>) },
-          ...ProCtcae.ITEMS.map((x) => ({
-            short: x.short, ans: d.proCtcae[x.id] == null ? '' : x.scale[d.proCtcae[x.id]], title: x.text,
-            body: <Options label={x.short} value={d.proCtcae[x.id]} onChange={(v) => setD((y) => ({ ...y, proCtcae: { ...y.proCtcae, [x.id]: v } }))} options={x.scale.map((t, i) => [i, t])} />,
-          })),
         ];
+        const open = QS.filter((x) => x.value == null).map((x) => x.id);
         return (
           <form className="form-list" onSubmit={(e) => {
             e.preventDefault();
-            const vals = QS_VALUES(d);
-            const gaps = vals.map((v, k) => (v == null ? k : -1)).filter((k) => k >= 0);
-            setMissing(gaps);
-            if (gaps.length) { document.getElementById(`ci-q-${gaps[0]}`)?.scrollIntoView({ block: 'center' }); return; }
+            setMissing(open);
+            if (open.length) { document.getElementById(`ci-q-${open[0]}`)?.scrollIntoView({ block: 'center' }); return; }
+            setD((y) => ({ ...y, proCtcae: ProCtcae.withSkips(y.proCtcae, y.symptoms) }));
             goStep(2);
           }}>
             <header className="fl-head">
@@ -237,18 +240,18 @@ export default function CheckIn({ go }) {
               </details>
             </header>
             <ol className="fl-items">
-              {QS.map((x, k) => (
-                <li key={k} id={`ci-q-${k}`} className={missing.includes(k) && QS_VALUES(d)[k] == null ? 'unanswered' : ''}>
+              {QS.map((x) => (
+                <li key={x.id} id={`ci-q-${x.id}`} className={missing.includes(x.id) && x.value == null ? 'unanswered' : ''}>
                   <div>
                     <h2>{x.title}</h2>
-                    {k < 3 && <p className="fine">0 means none. 10 is the worst you can imagine.</p>}
+                    {x.scale10 && <p className="fine">0 means none. 10 is the worst you can imagine.</p>}
                     {x.body}
                   </div>
                 </li>
               ))}
             </ol>
             <p className="fine">{ProCtcae.ATTRIBUTION}</p>
-            {missing.some((k) => QS_VALUES(d)[k] == null) && <p className="error" role="alert">Please answer {missing.filter((k) => QS_VALUES(d)[k] == null).length === 1 ? 'the question marked above' : 'the questions marked above'} before continuing.</p>}
+            {missing.some((k) => open.includes(k)) && <p className="error" role="alert">Please answer {missing.filter((k) => open.includes(k)).length === 1 ? 'the question marked above' : 'the questions marked above'} before continuing.</p>}
             <div className="form-foot"><button type="submit" className="btn primary">Next: a 30-second walk</button></div>
           </form>
         );
