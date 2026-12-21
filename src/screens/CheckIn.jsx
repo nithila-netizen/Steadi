@@ -1,43 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import { Scale, Options } from '../components/Answer.jsx';
+import TapTest from '../components/TapTest.jsx';
 import Gait from '../core/gait.js';
 import Trends from '../core/trends.js';
 import { buildCheckinRecord } from '../core/checkinRecord.js';
 import { confirmationMessage } from '../core/checkinConfirmation.js';
 import { checkinsForTwin, setMeasurementSource, skipMeasurements, sourceFromMeasurements } from '../core/checkinSource.js';
 import { useStore, HOSTED_PREVIEW } from '../store.jsx';
-import { requestMotion, record, buzz } from '../lib/sensors.js';
+import { requestMotion, record } from '../lib/sensors.js';
 import { today } from '../lib/format.js';
 import ProCtcae from '../core/proCtcae.js';
 
-const WALK_S = 30, BAL_S = 20, TAP_S = 10;
+const WALK_S = 30, BAL_S = 20;
 const STEP_NAMES = ['Symptoms', 'Walk', 'Balance', 'Hands', 'Done'];
 
-const WORD = (v) => (v === 0 ? 'None' : v <= 3 ? 'Mild' : v <= 6 ? 'Moderate' : 'Severe');
-function Scale({ id, label, value, onChange }) {
-  return (
-    <fieldset className="nrs">
-      <legend className="sr-only">{label}</legend>
-      <div className="nrs-row" role="radiogroup" aria-label={label}>
-        {Array.from({ length: 11 }, (_, i) => (
-          <button key={i} id={`${id}-${i}`} type="button" role="radio" aria-checked={value === i} aria-pressed={value === i} aria-label={`${i} out of 10, ${WORD(i)}`} onClick={() => onChange(i)}>{i}</button>
-        ))}
-      </div>
-      <div className="nrs-bands" aria-hidden="true"><span style={{ flex: 1 }}>None</span><span style={{ flex: 3 }}>Mild</span><span style={{ flex: 3 }}>Moderate</span><span style={{ flex: 4 }}>Severe</span></div>
-      {value != null && <p className="nrs-val" aria-live="polite">You chose <b>{value}</b> ({WORD(value)})</p>}
-    </fieldset>
-  );
-}
-
-function Options({ label, options, value, onChange }) {
-  return (
-    <div className="opts" role="radiogroup" aria-label={label}>
-      {options.map(([v, t]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-pressed={value === v} onClick={() => onChange(v)}><span className="rb" aria-hidden="true" />{t}</button>
-      ))}
-    </div>
-  );
-}
 
 function Choice({ pressed, onClick, children }) {
   return <button type="button" className="choice" aria-pressed={pressed} onClick={onClick}><span className="box">{pressed && <Icon name="check" size={14} stroke={3} />}</span>{children}</button>;
@@ -125,50 +102,9 @@ export default function CheckIn({ go }) {
   const goStep = (n) => {
     cancelWalk();
     cancelBalance();
-    if (n !== 4) cancelTap();
     setStep(n);
     window.scrollTo(0, 0);
   };
-
-  // ---- tapping ----
-  const tap = useRef({ hand: 'right', taps: [], start: 0, target: 0, timer: 0, results: {}, done: false });
-  const [tapUi, setTapUi] = useState({ hand: 'right', remaining: TAP_S, target: 0, msg: 'Rest your phone on a table. Start whenever you’re ready.', error: '' });
-  useEffect(() => () => clearInterval(tap.current.timer), []);
-  function cancelTap() {
-    clearInterval(tap.current.timer);
-    tap.current = { hand: 'right', taps: [], start: 0, target: 0, timer: 0, results: {}, done: false };
-    setTapUi({ hand: 'right', remaining: TAP_S, target: 0, msg: 'Rest your phone on a table. Start whenever you’re ready.', error: '' });
-  }
-  function endHand() {
-    const t = tap.current; clearInterval(t.timer);
-    const r = Gait.analyzeTapping(t.taps, TAP_S);
-    if (!r.ok) { t.taps = []; t.start = 0; setTapUi((u) => ({ ...u, remaining: TAP_S, error: r.reason })); return; }
-    t.results[t.hand] = r;
-    if (t.hand === 'right') {
-      t.hand = 'left'; t.taps = []; t.start = 0; t.target = 0; buzz(150);
-      setTapUi({ hand: 'left', remaining: TAP_S, target: 0, msg: `Right hand: ${r.rate} taps per second. Start the left hand whenever you’re ready.`, error: '' });
-    } else {
-      t.done = true;
-      buzz([150, 80, 150]);
-      setTaskSource('tapping', 'sensor');
-      finish({ tapping: t.results });
-    }
-  }
-  function onTap(which) {
-    const t = tap.current; if (t.done) return;
-    const now = performance.now();
-    if (!t.start) {
-      t.start = now;
-      t.timer = setInterval(() => {
-        const left = TAP_S - (performance.now() - t.start) / 1000;
-        setTapUi((u) => ({ ...u, remaining: Math.max(0, Math.ceil(left)) }));
-        if (left <= 0) endHand();
-      }, 100);
-    }
-    const hit = which === t.target;
-    t.taps.push({ t: now - t.start, hit, target: t.target });
-    if (hit) { t.target = 1 - t.target; setTapUi((u) => ({ ...u, target: t.target, error: '' })); }
-  }
 
   async function finish(extra) {
     const c = buildCheckinRecord(
@@ -314,22 +250,13 @@ export default function CheckIn({ go }) {
       )}
 
       {step === 4 && (
-        <section className="test-ed tap-ed">
-          <h1>Tap test for your hands</h1>
-          <p className="lede">Use your <strong>{tapUi.hand}</strong> index finger. Tap the two circles back and forth, one then the other, as fast as you comfortably can. The 10 seconds start with your first tap.</p>
-          <div className="card tap-area">
-            <button type="button" className={`tap-target${tapUi.target === 0 ? ' next' : ''}`} aria-label="Left circle" onPointerDown={(e) => { e.preventDefault(); onTap(0); }} />
-            <div className="tap-mid"><span className="t">{tapUi.remaining}</span><span className="fine">{tapUi.hand === 'right' ? 'Right hand' : 'Left hand'}</span></div>
-            <button type="button" className={`tap-target${tapUi.target === 1 ? ' next' : ''}`} aria-label="Right circle" onPointerDown={(e) => { e.preventDefault(); onTap(1); }} />
-          </div>
-          <p aria-live="polite">{tapUi.msg}</p>
-          {tapUi.error && <p className="error" role="alert">{tapUi.error}</p>}
+        <TapTest onDone={(results) => { setTaskSource('tapping', 'sensor'); finish({ tapping: results }); }}>
           {saveErr && <p className="error" role="alert">{saveErr}</p>}
           <div className="actions">
-            {canSample && <button type="button" className="btn" onClick={() => { cancelTap(); const s = Date.now() % 100000; setTaskSource('tapping', 'sample'); finish({ tapping: { right: Gait.analyzeTapping(Gait.synthesizeTaps({ seed: s }), 10), left: Gait.analyzeTapping(Gait.synthesizeTaps({ seed: s + 1, rate: 4.1 }), 10) } }); }}>Use a sample instead</button>}
-            <button type="button" className="btn ghost" onClick={() => { skipTask(['tapping'], cancelTap); finish({ tapping: null }); }}>Skip this test</button>
+            {canSample && <button type="button" className="btn" onClick={() => { const s = Date.now() % 100000; setTaskSource('tapping', 'sample'); finish({ tapping: { right: Gait.analyzeTapping(Gait.synthesizeTaps({ seed: s }), 10), left: Gait.analyzeTapping(Gait.synthesizeTaps({ seed: s + 1, rate: 4.1 }), 10) } }); }}>Use a sample instead</button>}
+            <button type="button" className="btn ghost" onClick={() => { skipTask(['tapping']); finish({ tapping: null }); }}>Skip this test</button>
           </div>
-        </section>
+        </TapTest>
       )}
 
       {step === 5 && saved && (
