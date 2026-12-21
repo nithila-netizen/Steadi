@@ -10,11 +10,12 @@ import { checkinsForTwin, setMeasurementSource, skipMeasurements, sourceFromMeas
 import { useStore, HOSTED_PREVIEW } from '../store.jsx';
 import { requestMotion, record } from '../lib/sensors.js';
 import { today } from '../lib/format.js';
+import ProCtcae from '../core/proCtcae.js';
 
 const WALK_S = 30, BAL_S = 20;
 const STEP_NAMES = ['Symptoms', 'Walk', 'Balance', 'Hands', 'Done'];
 
-const QS_VALUES = (d) => [d.symptoms.feetNumb, d.symptoms.handsNumb, d.symptoms.feetPain, d.buttons, d.falls];
+const QS_VALUES = (d) => [d.symptoms.feetNumb, d.symptoms.handsNumb, d.symptoms.feetPain, d.buttons, d.falls, ...ProCtcae.ITEMS.map((x) => d.proCtcae[x.id])];
 
 function Choice({ pressed, onClick, children }) {
   return <button type="button" className="choice" aria-pressed={pressed} onClick={onClick}><span className="box">{pressed && <Icon name="check" size={14} stroke={3} />}</span>{children}</button>;
@@ -79,8 +80,7 @@ export default function CheckIn({ go }) {
   const real = checkins.filter((c) => !c.demo);
   const lastCycle = (user.mode === 'demo' ? checkins : real).slice(-1)[0]?.cycle || 0;
   const [step, setStep] = useState(1);
-  const [q, setQ] = useState(0);
-  const [d, setD] = useState({ cycle: lastCycle + 1, date: today(), symptoms: { feetNumb: null, handsNumb: null, feetPain: null }, buttons: null, falls: null, source: 'sensor' });
+  const [d, setD] = useState({ cycle: lastCycle + 1, date: today(), symptoms: { feetNumb: null, handsNumb: null, feetPain: null }, buttons: null, falls: null, proCtcae: ProCtcae.emptyAnswers(), source: 'sensor' });
   // Every question starts unanswered, so a rushed check-in can't record "none" without the person choosing it.
   const [missing, setMissing] = useState([]);
   const measurementSources = useRef({});
@@ -133,7 +133,7 @@ export default function CheckIn({ go }) {
   return (
     <div className={step === 1 ? 'wrap wide ci-form' : step < 5 ? 'wrap wide ci-tests' : 'wrap'}>
       <div className="wizard-head">
-        <button type="button" className="btn ghost small" onClick={() => (step === 1 && q > 0 ? setQ(q - 1) : step > 1 && step < 5 ? (step === 2 && setQ(4), goStep(step - 1)) : go('home'))}><Icon name="arrowLeft" size={18} /> {(step === 1 && q > 0) || (step > 1 && step < 5) ? 'Back' : 'Home'}</button>
+        <button type="button" className="btn ghost small" onClick={() => (step > 1 && step < 5 ? goStep(step - 1) : go('home'))}><Icon name="arrowLeft" size={18} /> {step > 1 && step < 5 ? 'Back' : 'Home'}</button>
         <span className="step-label">Step {step} of 5: {STEP_NAMES[step - 1]}</span>
       </div>
       <div className="progress" aria-hidden="true">{STEP_NAMES.map((n, i) => <span key={n} className={i < step ? 'on' : ''} />)}</div>
@@ -148,11 +148,15 @@ export default function CheckIn({ go }) {
             <Options label="Falls since last check-in" value={d.falls} onChange={(v) => set({ falls: v })} options={[['none', 'No falls or trips'], ['near', 'Tripped or caught myself'], ['fall', 'Fell']]} />
             {d.falls === 'fall' && <p className="notice red" style={{ marginTop: 14 }}>If you fell and were hurt, or your numbness came on suddenly, call your care team today rather than waiting for your next visit.</p>}
           </>) },
+          ...ProCtcae.ITEMS.map((x) => ({
+            short: x.short, ans: d.proCtcae[x.id] == null ? '' : x.scale[d.proCtcae[x.id]], title: x.text,
+            body: <Options label={x.short} value={d.proCtcae[x.id]} onChange={(v) => setD((y) => ({ ...y, proCtcae: { ...y.proCtcae, [x.id]: v } }))} options={x.scale.map((t, i) => [i, t])} />,
+          })),
         ];
         return (
           <form className="form-list" onSubmit={(e) => {
             e.preventDefault();
-            const vals = [d.symptoms.feetNumb, d.symptoms.handsNumb, d.symptoms.feetPain, d.buttons, d.falls];
+            const vals = QS_VALUES(d);
             const gaps = vals.map((v, k) => (v == null ? k : -1)).filter((k) => k >= 0);
             setMissing(gaps);
             if (gaps.length) { document.getElementById(`ci-q-${gaps[0]}`)?.scrollIntoView({ block: 'center' }); return; }
@@ -179,6 +183,7 @@ export default function CheckIn({ go }) {
                 </li>
               ))}
             </ol>
+            <p className="fine">{ProCtcae.ATTRIBUTION}</p>
             {missing.some((k) => QS_VALUES(d)[k] == null) && <p className="error" role="alert">Please answer {missing.filter((k) => QS_VALUES(d)[k] == null).length === 1 ? 'the question marked above' : 'the questions marked above'} before continuing.</p>}
             <div className="form-foot"><button type="submit" className="btn primary">Next: a 30-second walk</button></div>
           </form>
