@@ -105,6 +105,7 @@ export default function CheckIn({ go }) {
   const [d, setD] = useState({ cycle: lastCycle + 1, date: today(), symptoms: { feetNumb: null, handsNumb: null, feetPain: null }, buttons: null, falls: null, proCtcae: ProCtcae.emptyAnswers(), source: 'sensor' });
   // Every question starts unanswered, so a rushed check-in can't record "none" without the person choosing it.
   const [missing, setMissing] = useState([]);
+  const [page, setPage] = useState(0); // step 1 has two short pages: Steadi's questions, then the NCI ones
   const measurementSources = useRef({});
   const [saved, setSaved] = useState(null);
   const [saveErr, setSaveErr] = useState('');
@@ -196,7 +197,7 @@ export default function CheckIn({ go }) {
   return (
     <div className={step === 1 ? 'wrap wide ci-form' : step < 5 ? 'wrap wide ci-tests' : 'wrap'}>
       <div className="wizard-head">
-        <button type="button" className="btn ghost small" onClick={() => (step > 1 && step < 5 ? goStep(step - 1) : go('home'))}><Icon name="arrowLeft" size={18} /> {step > 1 && step < 5 ? 'Back' : 'Home'}</button>
+        <button type="button" className="btn ghost small" onClick={() => (step === 1 && page === 1 ? (setPage(0), window.scrollTo(0, 0)) : step > 1 && step < 5 ? goStep(step - 1) : go('home'))}><Icon name="arrowLeft" size={18} /> {(step === 1 && page === 1) || (step > 1 && step < 5) ? 'Back' : 'Home'}</button>
         <span className="step-label">Step {step} of 5: {STEP_NAMES[step - 1]}</span>
       </div>
       <div className="progress" aria-hidden="true">{STEP_NAMES.map((n, i) => <span key={n} className={i < step ? 'on' : ''} />)}</div>
@@ -210,37 +211,38 @@ export default function CheckIn({ go }) {
         const QS = [
           { id: 'feet', value: d.symptoms.feetNumb, scale10: true, title: 'Rate the numbness or tingling in your feet over the past 7 days.', body: <Scale id="feet" label="Numbness or tingling in my feet" value={d.symptoms.feetNumb} onChange={(v) => sym('feetNumb', v)} /> },
           { id: 'hands', value: d.symptoms.handsNumb, scale10: true, title: 'Rate the numbness or tingling in your hands over the past 7 days.', body: <Scale id="hands" label="Numbness or tingling in my hands" value={d.symptoms.handsNumb} onChange={(v) => sym('handsNumb', v)} /> },
-          // NCI's own skip rule: the "get in the way" question is only asked when there is some numbness.
-          ...(ProCtcae.asksNumbInterference(d.symptoms) ? [pro(numb)] : []),
           { id: 'pain', value: d.symptoms.feetPain, scale10: true, title: 'Rate any burning or pain in your feet over the past 7 days.', body: <Scale id="pain" label="Burning or pain in my feet" value={d.symptoms.feetPain} onChange={(v) => sym('feetPain', v)} /> },
           { id: 'buttons', value: d.buttons, title: 'Have you had trouble with buttons, zips, or picking up small objects?', body: <Options label="Trouble with fine hand tasks" value={d.buttons} onChange={(v) => set({ buttons: v })} options={[[false, 'No'], [true, 'Yes']]} /> },
-          pro(tired),
           { id: 'falls', value: d.falls, title: 'Since your last check-in, have you fallen or tripped?', body: (<>
             <Options label="Falls since last check-in" value={d.falls} onChange={(v) => set({ falls: v })} options={[['none', 'No falls or trips'], ['near', 'Tripped or caught myself'], ['fall', 'Fell']]} />
             {d.falls === 'fall' && <p className="notice red" style={{ marginTop: 14 }}>If you fell and were hurt, or your numbness came on suddenly, call your care team today rather than waiting for your next visit.</p>}
           </>) },
         ];
-        const open = QS.filter((x) => x.value == null).map((x) => x.id);
+        // Second page: the NCI questions. As in NCI's own skip rule, "get in the way" is asked only with some numbness.
+        const PRO = [...(ProCtcae.asksNumbInterference(d.symptoms) ? [pro(numb)] : []), pro(tired)];
+        const shown = page === 0 ? QS : PRO;
+        const open = shown.filter((x) => x.value == null).map((x) => x.id);
         return (
           <form className="form-list" onSubmit={(e) => {
             e.preventDefault();
             setMissing(open);
             if (open.length) { document.getElementById(`ci-q-${open[0]}`)?.scrollIntoView({ block: 'center' }); return; }
+            if (page === 0) { setPage(1); window.scrollTo(0, 0); return; }
             setD((y) => ({ ...y, proCtcae: ProCtcae.withSkips(y.proCtcae, y.symptoms) }));
             goStep(2);
           }}>
             <header className="fl-head">
-              <h1>How have you been this past week?</h1>
-              <details className="ci-when">
+              <h1>{page === 0 ? 'How have you been this past week?' : 'Two more questions'}</h1>
+              {page === 0 && <details className="ci-when">
                 <summary>Cycle {d.cycle}, {d.date === today() ? 'today' : d.date}. <u>Change</u></summary>
                 <dl className="form-meta">
                   <div><dt>Cycle</dt><dd><input id="ci-cycle" type="number" min="1" max="60" inputMode="numeric" value={d.cycle} onChange={(e) => set({ cycle: Math.max(1, parseInt(e.target.value || '1', 10)) })} /></dd></div>
                   <div><dt>Date</dt><dd><input id="ci-date" type="date" value={d.date} onChange={(e) => set({ date: e.target.value || today() })} /></dd></div>
                 </dl>
-              </details>
+              </details>}
             </header>
             <ol className="fl-items">
-              {QS.map((x) => (
+              {shown.map((x) => (
                 <li key={x.id} id={`ci-q-${x.id}`} className={missing.includes(x.id) && x.value == null ? 'unanswered' : ''}>
                   <div>
                     <h2>{x.title}</h2>
@@ -250,9 +252,9 @@ export default function CheckIn({ go }) {
                 </li>
               ))}
             </ol>
-            <p className="fine">{ProCtcae.ATTRIBUTION}</p>
+            {page === 1 && <p className="fine">{ProCtcae.ATTRIBUTION}</p>}
             {missing.some((k) => open.includes(k)) && <p className="error" role="alert">Please answer {missing.filter((k) => open.includes(k)).length === 1 ? 'the question marked above' : 'the questions marked above'} before continuing.</p>}
-            <div className="form-foot"><button type="submit" className="btn primary">Next: a 30-second walk</button></div>
+            <div className="form-foot"><button type="submit" className="btn primary">{page === 0 ? 'Next' : 'Next: a 30-second walk'}</button></div>
           </form>
         );
       })()}
