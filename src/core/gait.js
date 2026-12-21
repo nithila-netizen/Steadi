@@ -113,6 +113,9 @@ function recordingQuality(samples) {
   return null;
 }
 const MIN_RATE_HZ = 25;
+const MIN_STRIDE_REGULARITY = 0.4;
+// 2: timing variation is stride-based. Results from different versions are not compared.
+const GAIT_VERSION = 2;
 const MAX_GAP_MS = 500;
 
 function preprocess(samples) {
@@ -152,7 +155,9 @@ function dominantPeriods(x) {
     for (let lag = Math.max(minLag, half - 8); lag <= half + 8 && lag < ac.length - 1; lag++) {
       if (ac[lag] > ac[lag - 1] && ac[lag] >= ac[lag + 1] && ac[lag] > hBest) { hBest = ac[lag]; hLag = lag; }
     }
-    if (hLag && hBest > 0.25 && hBest > 0.5 * best) bestLag = hLag;
+    // 0.4 (was 0.5): on PhysioNet data one adult with uneven hip motion had a
+    // step peak at 0.48x the stride peak and was counted at half their steps.
+    if (hLag && hBest > 0.25 && hBest > 0.4 * best) bestLag = hLag;
   }
   const stepLag = bestLag;
   // Stride peak: best local max within ±20% of 2×step lag.
@@ -197,7 +202,10 @@ function analyze(samples, opts = {}) {
   if (energy < 0.15) return { ok: false, reason: 'Very little movement was detected. Was the phone in your pocket while walking?' };
 
   const per = dominantPeriods(x);
-  if (!per) return { ok: false, reason: 'No steady walking rhythm was found. Try walking in a straight line at your usual pace.' };
+  // Walking repeats every stride (two steps). Car or bus vibration and fidgeting
+  // can produce peaks but almost never a repeating stride: on PhysioNet's
+  // walk/drive dataset, walking stayed above 0.7 and 99% of driving was below 0.4.
+  if (!per || per.strideRegularity < MIN_STRIDE_REGULARITY) return { ok: false, reason: 'No steady walking rhythm was found. Try walking in a straight line at your usual pace.' };
 
   const peaks = detectPeaks(x, Math.round(per.stepLag * 0.6), 0.35 * energy);
   if (peaks.length < 8) return { ok: false, reason: 'Too few steps were detected. Try a longer walk.' };
@@ -216,8 +224,18 @@ function analyze(samples, opts = {}) {
   const hesitations = intervals.filter((d) => d > 1.8 * med).length;
   // Variability on "normal" steps only, so one pause doesn't swamp the number.
   const normal = intervals.filter((d) => d <= 1.8 * med && d >= 0.5 * med);
-  const m = mean(normal), s = sd(normal);
-  const cv = m ? (s / m) * 100 : 0;
+  const m = mean(normal);
+  // Timing variation is measured stride to stride (same foot to same foot).
+  // A phone on one side of the body sees left and right steps differently, so
+  // single step intervals alternate long/short even in healthy walking (median
+  // 14% "variation" on PhysioNet data); strides cancel that and gave a median
+  // of 1.7%, close to published healthy values, with half the retest noise.
+  const strides = [];
+  for (let i = 2; i < stepTimesSec.length; i++) strides.push(stepTimesSec[i] - stepTimesSec[i - 2]);
+  const strideMed = median(strides);
+  const normalStrides = strides.filter((d) => d <= 1.5 * strideMed && d >= 0.6 * strideMed);
+  const sm = mean(normalStrides), ss = sd(normalStrides);
+  const cv = sm ? (ss / sm) * 100 : 0;
 
   // Left/right: steps alternate, so compare odd vs even intervals.
   const odd = normal.filter((_, i) => i % 2 === 0), even = normal.filter((_, i) => i % 2 === 1);
@@ -229,17 +247,17 @@ function analyze(samples, opts = {}) {
   if (!(cadence >= 50 && cadence <= 170)) return { ok: false, reason: 'The step rhythm didn’t look like walking. Try again with the phone in a front trouser pocket, walking at your usual pace.' };
   return {
     ok: true,
-    version: 1,
+    version: GAIT_VERSION,
     durationSec: +durationSec.toFixed(1),
     steps: peaks.length,
     cadence: +(60 / m).toFixed(1),                       // steps / minute
     stepTimeMean: +m.toFixed(3),                          // s
-    stepTimeCV: +cv.toFixed(1),                           // %
+    stepTimeCV: +cv.toFixed(1),                           // % stride-to-stride (version 2+); version 1 used single steps
     stepRegularity: +per.stepRegularity.toFixed(2),       // 0–1
     strideRegularity: +per.strideRegularity.toFixed(2),   // 0–1
     symmetry: per.strideRegularity > 0.05
       ? +Math.min(1.5, per.stepRegularity / per.strideRegularity).toFixed(2) : null, // ~1 = symmetric
-    stepAsymmetry: +asym.toFixed(1),                      // % difference L vs R step time
+    stepAsymmetry: +asym.toFixed(1),                      // % difference L vs R step time. Not reliable from one pocket (healthy median 27%); not shown to users
     hesitations,
     stepTimes: stepTimesSec.map((v) => +v.toFixed(3)),    // for the twin animation
     sampleRateHz: +pre.rawRate.toFixed(0),
@@ -423,6 +441,9 @@ function synthesizeTaps(opt = {}) {
   return taps;
 }
 
-const api = { analyze, analyzeBalance, analyzeTapping, synthesizeWalk, synthesizeStand, synthesizeTaps, recordingQuality, _internal: { preprocess, dominantPeriods, median, mean, sd } };
+/** True when two walk results were measured the same way and can be compared. */
+function comparable(a, b) { return !!(a && b && (a.version || 1) === (b.version || 1)); }
+
+const api = { analyze, comparable, analyzeBalance, analyzeTapping, synthesizeWalk, synthesizeStand, synthesizeTaps, recordingQuality, _internal: { preprocess, dominantPeriods, median, mean, sd } };
 export const Gait = api;
 export default api;

@@ -82,9 +82,12 @@ The Gemma key is only read on the server and never reaches the browser. Never co
 ```bash
 npm test                    # gait, twin, scan/glossary, provenance, confirmation/save, sensor, and Gemma tests (simulated API)
 node test/validate.js trial.csv --steps 52 --time t --ax accX --ay accY --az accZ --time-unit s --accel-unit g
+npm run validate:physionet  # downloads ~760 MB of open PhysioNet walking data into .cache/ and checks step counting
 ```
 
 `validate.js` checks step detection against real accelerometer recordings, for example a trial from the open **WearGait-PD** dataset (Scientific Data, 2026, CC BY 4.0) or your own phone walking a counted number of steps.
+
+`validate:physionet` runs the walk analyzer on PhysioNet's labeled walking, stair and driving recordings (Karas et al., 32 healthy adults, hip sensor as the phone, both ankle sensors as the step reference). The data are ODbL licensed, so they are downloaded, not committed, and are used for testing only. Results in December 2026, at a simulated 60 Hz phone rate, on 437 half-minute walks: step count off by 0.9% on average (worst 4.3%), cadence off by 1.2 steps/min, and 14 of 1,224 driving windows mistaken for a walk. Limits: a belt-clipped hip sensor is not a phone loose in a pocket, everyone was healthy, and the ankle reference is itself an algorithm, not a hand count.
 
 ## Project layout
 

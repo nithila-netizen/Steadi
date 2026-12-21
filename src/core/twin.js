@@ -41,7 +41,7 @@ const SIGNALS = [
   // so 1% cadence drop ~ 5.5 points. Noise: smartphone cadence test-retest SEM is reported at
   // ~2-8% (Functional Morphology & Kinesiology 2025;10:133); ~4% x 5.5 ~ 22 points.
   { id: 'pace', label: 'Walking pace', sd: 22, obs: (c, b) => ok(c.gait, b.gait) && clamp(((b.gait.cadence - c.gait.cadence) / b.gait.cadence) * 100 * 5.5) },
-  { id: 'timing', label: 'Step timing variation', sd: 24, obs: (c, b) => ok(c.gait, b.gait) && clamp((c.gait.stepTimeCV - b.gait.stepTimeCV) * 14) },
+  { id: 'timing', label: 'Step timing variation', sd: 24, obs: (c, b) => ok(c.gait, b.gait) && sameWalkMethod(c.gait, b.gait) && clamp((c.gait.stepTimeCV - b.gait.stepTimeCV) * 14) },
   { id: 'evenness', label: 'Step evenness', sd: 26, obs: (c, b) => ok(c.gait, b.gait) && clamp((b.gait.stepRegularity - c.gait.stepRegularity) * 250) },
   { id: 'sway', label: 'Standing sway', sd: 24, obs: (c, b) => ok(c.balance, b.balance) && clamp((c.balance.swayRms / b.balance.swayRms - 1) * 40) },
   { id: 'romberg', label: 'Eyes-closed balance', sd: 22, obs: (c, b) => ok(c.balance, b.balance) && ok(c.balanceClosed, b.balanceClosed) && clamp(((c.balanceClosed.swayRms / c.balance.swayRms) / (b.balanceClosed.swayRms / b.balance.swayRms) - 1) * 70) },
@@ -59,6 +59,8 @@ function tapImpact(c, b) {
   return vals.length ? clamp(vals.reduce((a, x) => a + x, 0) / vals.length) : false;
 }
 function ok(x, y) { return !!(x && x.ok && y && y.ok); }
+// Walk results from different gait.js versions measure timing variation differently.
+function sameWalkMethod(x, y) { return (x.version || 1) === (y.version || 1); }
 function clamp(v) { return Math.max(-20, Math.min(100, v)); }
 
 // Standard normal CDF (Abramowitz–Stegun approximation).
