@@ -5,7 +5,7 @@ Add a line here in the same PR as the change.
 
 ## Waiting for review
 
-- **Results page redrawn** (PR NN)
+- **Results page redrawn** (PR 13)
   - A drawn person stands under your score, with a label pointing to each part of the body that changed. Tap a label to jump to its picture.
   - Bullet lists are gone. Feet, balance, walking, and hands each get a picture of your first check-in next to now: 0 to 10 bars, how far you swayed, your footprints (with pauses), and your taps.
   - Bigger changes sit under "Bring these up at your next appointment", the rest under "Smaller changes". Each change appears once instead of twice.
