@@ -7,9 +7,11 @@ import Trends from '../core/trends.js';
 import Scans from '../core/scans.js';
 import { checkinsForTwin } from '../core/checkinSource.js';
 import { useStore } from '../store.jsx';
-import { changeRow, AREAS_ORDER, bringUpItems } from '../lib/changes.js';
+import { bringUpItems } from '../lib/changes.js';
 import { eventsSince } from '../core/schedule.js';
-import BringUp from '../components/BringUp.jsx';
+import BodyScene from '../components/BodyScene.jsx';
+import { Rating, WalkPicture, SwayPicture, TapPicture } from '../components/ChangePictures.jsx';
+import { bodyAreas, startingAreas } from '../lib/bodyAreas.js';
 
 function tapRate(c) {
   const t = c.tapping; if (!t) return null;
@@ -17,28 +19,25 @@ function tapRate(c) {
   return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : null;
 }
 
-function ChangeList({ flags }) {
-  const rows = flags.map((f) => ({ ...changeRow(f), id: f.id }));
+function AreaCard({ area, base, cur }) {
+  const was = base.symptoms || {}, now = cur.symptoms || {};
+  // The 0 to 10 picture already leads with the number, so don't print it twice.
+  const rated = /^(Numbness|Pain) /.test(area.headline);
   return (
-    <div className="changes">
-      {AREAS_ORDER.map((a) => {
-        const rs = rows.filter((r) => r.area === a);
-        if (!rs.length) return null;
-        return (
-          <details key={a} className="chg-group">
-            <summary><span className="chg-area">{a}</span><span className="chg-sum">{rs.map((r) => r.label).join(', ')}</span></summary>
-            <ul>
-              {rs.map((r) => (
-                <li key={r.id}>
-                  <div><b>{r.label}</b>{r.how && <span>{r.how}</span>}</div>
-                  {r.was != null && <p className="chg-vals"><span>{r.was}</span><i aria-label="to">→</i><b>{r.now}</b></p>}
-                </li>
-              ))}
-            </ul>
-          </details>
-        );
-      })}
-    </div>
+    <section className="area-card" id={`area-${area.id}`} tabIndex={-1} aria-labelledby={`area-${area.id}-h`}>
+      <h3 id={`area-${area.id}-h`}>{area.title}{!rated && <span>{area.headline}</span>}</h3>
+      {area.id === 'feet' && <>
+        <Rating label="Numbness or tingling" first={was.feetNumb || 0} now={now.feetNumb || 0} />
+        <Rating label="Burning or pain" first={was.feetPain || 0} now={now.feetPain || 0} />
+      </>}
+      {area.id === 'walking' && <WalkPicture base={base} cur={cur} />}
+      {area.id === 'balance' && <SwayPicture base={base} cur={cur} />}
+      {area.id === 'hands' && <>
+        <Rating label="Numbness or tingling" first={was.handsNumb || 0} now={now.handsNumb || 0} />
+        <TapPicture base={base} cur={cur} hand={area.hand} />
+      </>}
+      {area.also.length > 0 && <ul className="area-also">{area.also.map((t) => <li key={t}>{t}</li>)}</ul>}
+    </section>
   );
 }
 
@@ -115,41 +114,57 @@ export default function Twin({ go }) {
     || cur.tapping?.right?.ok || cur.tapping?.left?.ok);
 
   const items = bringUpItems({ flags, step, prevStep: twin[i - 1], events: eventsSince(events, cur.date) });
+  // Things to bring up that aren't about one part of the body: the score itself, and falls logged between check-ins.
+  const wider = items.filter((it) => it.key === 'score' || it.key === 'logged');
+  const areas = i === 0 ? startingAreas(personalCur) : bodyAreas(flags, personalBase, personalCur);
+  const bringUp = areas.filter((a) => a.level === 'notable');
+  const smaller = areas.filter((a) => a.level === 'watch');
+  const showArea = (id) => {
+    const card = document.getElementById(`area-${id}`);
+    card?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    card?.focus({ preventScroll: true });
+  };
   const listening = i > 0 ? FunctionTwin.disagreements(step) : null;
 
   return (
     <div className="wrap wide page-ed tw-page">
       <section className="tw-hero" aria-labelledby="twin-h">
-        <h1 id="twin-h">Your score</h1>
-        <div className="tw-score">
-          <b>{Math.round(step.score)}</b>
-          <span>out of 100</span>
+        <div className="tw-lead">
+          <h1 id="twin-h">Your score</h1>
+          <div className="tw-score">
+            <b>{Math.round(step.score)}</b>
+            <span>out of 100</span>
+          </div>
+          <p className="tw-sub">{i === 0
+            ? 'This is your starting point. Your next check-in will be compared with it.'
+            : 'You started at 100. A lower score means more change in your walking, balance, and hands.'}</p>
         </div>
-        <p className="tw-sub">{i === 0
-          ? 'This is your starting point. Your next check-in will be compared with it.'
-          : '100 is how your walking, balance, and hands were at your first check-in. A lower score means more change.'}</p>
+        <BodyScene areas={areas} onPick={i > 0 ? showArea : null} />
       </section>
       {sourceNotice && <p className="notice rose" role="note">{sourceNotice}</p>}
       {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only had your answers. Walking, balance, and hands weren’t measured.</p>}
       {sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only has sample measurements, so only your answers count toward your score.</p>}
 
-      <BringUp items={items} go={go} />
+      {(bringUp.length > 0 || wider.length > 0) && <section className="tw-areas" aria-labelledby="bring-h">
+        <h2 id="bring-h">Bring these up at your next appointment</h2>
+        {wider.map((it) => <p key={it.key} className={`tw-wider ${it.key}`}><Icon name="alert" size={22} /><span><b>{it.title}</b> {it.points.join('. ')}</span></p>)}
+        <div className="area-grid">{bringUp.map((a) => <AreaCard key={a.id} area={a} base={personalBase} cur={personalCur} />)}</div>
+      </section>}
+      {smaller.length > 0 && <section className="tw-areas" aria-labelledby="small-h">
+        <h2 id="small-h">Smaller changes</h2>
+        <div className="area-grid">{smaller.map((a) => <AreaCard key={a.id} area={a} base={personalBase} cur={personalCur} />)}</div>
+      </section>}
+      {i > 0 && !flags.length && !wider.length && <p className="tw-calm">Nothing changed enough to point out.</p>}
+      <div className="tw-act">
+        <button type="button" className="btn primary" onClick={() => go('report')}><Icon name="report" size={18} /> {items.length ? 'Show this to my care team' : 'Share with my care team'}</button>
+        {i > 0 && <p>Fell and got hurt, or suddenly feel much worse? <b>Call your care team today.</b></p>}
+      </div>
 
       {i > 0 && <section className="tw-chart" aria-label="Your score at each check-in">
         <h2>Your score at each check-in</h2>
         <BandChart steps={twin} selected={i} />
       </section>}
       <div className="page-ed-body">
-
-      {i > 0 && <>
-        <h2>Everything that changed</h2>
-        {flags.length ? <><p className="muted chg-intro">Compared with your first check-in. Tap an area to see the numbers.</p><ChangeList flags={flags} /></>
-          : <p className="muted">Nothing changed enough to point out.</p>}
-      </>}
-
-      <div className="actions">
-        <button type="button" className="btn primary" onClick={() => go('report')}><Icon name="report" size={18} /> Share with my care team</button>
-      </div>
 
       <h2>More detail</h2>
       <details className="more tw-more">

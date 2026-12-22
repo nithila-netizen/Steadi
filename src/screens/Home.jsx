@@ -42,7 +42,7 @@ export default function Home({ go }) {
         </div>
       </section>
 
-      <BringUp items={items} go={go} compact />
+      <BringUp items={items} go={go} />
 
       {checkins.length > 0 && (
         <section className="ed-twin solo" aria-labelledby="twin-sum">
