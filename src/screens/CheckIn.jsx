@@ -9,6 +9,9 @@ import { useStore, HOSTED_PREVIEW } from '../store.jsx';
 import { requestMotion, record, buzz } from '../lib/sensors.js';
 import { today } from '../lib/format.js';
 import ProCtcae from '../core/proCtcae.js';
+import { areasFor } from '../lib/bodyAreas.js';
+import BodyScene, { BodyCrop } from '../components/BodyScene.jsx';
+import Pose from '../components/Pose.jsx';
 
 const WALK_S = 30, BAL_S = 20, TAP_S = 10;
 const STEP_NAMES = ['Symptoms', 'Walk', 'Balance', 'Hands', 'Done'];
@@ -34,6 +37,17 @@ function Options({ label, options, value, onChange }) {
     <div className="opts" role="radiogroup" aria-label={label}>
       {options.map(([v, t]) => (
         <button key={String(v)} type="button" role="radio" aria-checked={value === v} aria-pressed={value === v} onClick={() => onChange(v)}><span className="rb" aria-hidden="true" />{t}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Options as drawings, for the falls question. */
+function PictureOptions({ label, options, value, onChange }) {
+  return (
+    <div className="pic-opts" role="radiogroup" aria-label={label}>
+      {options.map(([v, t, pose]) => (
+        <button key={v} type="button" role="radio" className="pic-btn" aria-checked={value === v} aria-pressed={value === v} onClick={() => onChange(v)}><Pose kind={pose} />{t}</button>
       ))}
     </div>
   );
@@ -105,7 +119,7 @@ export default function CheckIn({ go }) {
   const [d, setD] = useState({ cycle: lastCycle + 1, date: today(), symptoms: { feetNumb: null, handsNumb: null, feetPain: null }, buttons: null, falls: null, proCtcae: ProCtcae.emptyAnswers(), source: 'sensor' });
   // Every question starts unanswered, so a rushed check-in can't record "none" without the person choosing it.
   const [missing, setMissing] = useState([]);
-  const [page, setPage] = useState(0); // step 1 has two short pages: Steadi's questions, then the NCI ones
+  const [page, setPage] = useState(0); // step 1 is four short pages: feet, hands, falls, then the NCI questions
   const measurementSources = useRef({});
   const [saved, setSaved] = useState(null);
   const [saveErr, setSaveErr] = useState('');
@@ -197,10 +211,10 @@ export default function CheckIn({ go }) {
   return (
     <div className={step === 1 ? 'wrap wide ci-form' : step < 5 ? 'wrap wide ci-tests' : 'wrap'}>
       <div className="wizard-head">
-        <button type="button" className="btn ghost small" onClick={() => (step === 1 && page === 1 ? (setPage(0), window.scrollTo(0, 0)) : step > 1 && step < 5 ? goStep(step - 1) : go('home'))}><Icon name="arrowLeft" size={18} /> {(step === 1 && page === 1) || (step > 1 && step < 5) ? 'Back' : 'Home'}</button>
+        <button type="button" className="btn ghost small" onClick={() => (step === 1 && page > 0 ? (setMissing([]), setPage(page - 1), window.scrollTo(0, 0)) : step > 1 && step < 5 ? goStep(step - 1) : go('home'))}><Icon name="arrowLeft" size={18} /> {(step === 1 && page > 0) || (step > 1 && step < 5) ? 'Back' : 'Home'}</button>
         <span className="step-label">Step {step} of 5: {STEP_NAMES[step - 1]}</span>
       </div>
-      <div className="progress" aria-hidden="true">{STEP_NAMES.map((n, i) => <span key={n} className={i < step ? 'on' : ''} />)}</div>
+      <div className="progress" aria-hidden="true">{STEP_NAMES.map((n, i) => <span key={n} className={i === 0 && step === 1 ? 'part' : i < step ? 'on' : ''} style={i === 0 && step === 1 ? { '--part': `${(page + 1) * 25}%` } : undefined} />)}</div>
 
       {step === 1 && (() => {
         const pro = (x) => ({
@@ -213,26 +227,34 @@ export default function CheckIn({ go }) {
           { id: 'hands', value: d.symptoms.handsNumb, scale10: true, title: 'Rate the numbness or tingling in your hands over the past 7 days.', body: <Scale id="hands" label="Numbness or tingling in my hands" value={d.symptoms.handsNumb} onChange={(v) => sym('handsNumb', v)} /> },
           { id: 'pain', value: d.symptoms.feetPain, scale10: true, title: 'Rate any burning or pain in your feet over the past 7 days.', body: <Scale id="pain" label="Burning or pain in my feet" value={d.symptoms.feetPain} onChange={(v) => sym('feetPain', v)} /> },
           { id: 'buttons', value: d.buttons, title: 'Have you had trouble with buttons, zips, or picking up small objects?', body: <Options label="Trouble with fine hand tasks" value={d.buttons} onChange={(v) => set({ buttons: v })} options={[[false, 'No'], [true, 'Yes']]} /> },
-          { id: 'falls', value: d.falls, title: 'Since your last check-in, have you fallen or tripped?', body: (<>
-            <Options label="Falls since last check-in" value={d.falls} onChange={(v) => set({ falls: v })} options={[['none', 'No falls or trips'], ['near', 'Tripped or caught myself'], ['fall', 'Fell']]} />
+          { id: 'falls', value: d.falls, body: (<>
+            <PictureOptions label="Falls since last check-in" value={d.falls} onChange={(v) => set({ falls: v })} options={[['none', 'No falls or trips', 'steady'], ['near', 'Tripped or caught myself', 'near'], ['fall', 'Fell', 'fall']]} />
             {d.falls === 'fall' && <p className="notice red" style={{ marginTop: 14 }}>If you fell and were hurt, or your numbness came on suddenly, call your care team today rather than waiting for your next visit.</p>}
           </>) },
         ];
         // Second page: the NCI questions. As in NCI's own skip rule, "get in the way" is asked only with some numbness.
         const PRO = [...(ProCtcae.asksNumbInterference(d.symptoms) ? [pro(numb)] : []), pro(tired)];
-        const shown = page === 0 ? QS : PRO;
+        const q = (id) => QS.find((x) => x.id === id);
+        const PAGES = [
+          { h: 'How are your feet?', art: <BodyCrop area="feet" rating={Math.max(d.symptoms.feetNumb || 0, d.symptoms.feetPain || 0)} />, qs: [q('feet'), q('pain')] },
+          { h: 'How are your hands?', art: <BodyCrop area="hands" rating={d.symptoms.handsNumb || 0} />, qs: [q('hands'), q('buttons')] },
+          { h: 'Since your last check-in, have you fallen or tripped?', qs: [q('falls')] },
+          { h: PRO.length > 1 ? 'Two more questions' : 'One more question', qs: PRO },
+        ];
+        const lastPage = PAGES.length - 1;
+        const shown = PAGES[page].qs;
         const open = shown.filter((x) => x.value == null).map((x) => x.id);
         return (
           <form className="form-list" onSubmit={(e) => {
             e.preventDefault();
             setMissing(open);
             if (open.length) { document.getElementById(`ci-q-${open[0]}`)?.scrollIntoView({ block: 'center' }); return; }
-            if (page === 0) { setPage(1); window.scrollTo(0, 0); return; }
+            if (page < lastPage) { setMissing([]); setPage(page + 1); window.scrollTo(0, 0); return; }
             setD((y) => ({ ...y, proCtcae: ProCtcae.withSkips(y.proCtcae, y.symptoms) }));
             goStep(2);
           }}>
             <header className="fl-head">
-              <h1>{page === 0 ? 'How have you been this past week?' : 'Two more questions'}</h1>
+              <h1>{PAGES[page].h}</h1>
               {page === 0 && <details className="ci-when">
                 <summary>Cycle {d.cycle}, {d.date === today() ? 'today' : d.date}. <u>Change</u></summary>
                 <dl className="form-meta">
@@ -240,21 +262,22 @@ export default function CheckIn({ go }) {
                   <div><dt>Date</dt><dd><input id="ci-date" type="date" value={d.date} onChange={(e) => set({ date: e.target.value || today() })} /></dd></div>
                 </dl>
               </details>}
+              {PAGES[page].art}
             </header>
             <ol className="fl-items">
               {shown.map((x) => (
                 <li key={x.id} id={`ci-q-${x.id}`} className={missing.includes(x.id) && x.value == null ? 'unanswered' : ''}>
                   <div>
-                    <h2>{x.title}</h2>
+                    {x.title && <h2>{x.title}</h2>}
                     {x.scale10 && <p className="fine">0 means none. 10 is the worst you can imagine.</p>}
                     {x.body}
                   </div>
                 </li>
               ))}
             </ol>
-            {page === 1 && <p className="fine">{ProCtcae.ATTRIBUTION}</p>}
+            {page === lastPage && <p className="fine">{ProCtcae.ATTRIBUTION}</p>}
             {missing.some((k) => open.includes(k)) && <p className="error" role="alert">Please answer {missing.filter((k) => open.includes(k)).length === 1 ? 'the question marked above' : 'the questions marked above'} before continuing.</p>}
-            <div className="form-foot"><button type="submit" className="btn primary">{page === 0 ? 'Next' : 'Next: a 30-second walk'}</button></div>
+            <div className="form-foot"><button type="submit" className="btn primary">{page < lastPage ? 'Next' : 'Next: a 30-second walk'}</button></div>
           </form>
         );
       })()}
@@ -262,13 +285,12 @@ export default function CheckIn({ go }) {
       {step === 2 && (
         <section className="test-ed">
           <div className="test-info">
-          <h1>Walk for 30 seconds</h1>
+          <header className="test-head"><h1>Walk for 30 seconds</h1><Pose kind="walk" /></header>
           <PreviewNote />
           <Instructions items={[
-            ['walk', 'navy', 'Find a hallway or room where you can walk safely. Use your cane or walker if you normally do.'],
-            ['pulse', 'navy', 'Put your phone in a front trouser pocket, screen facing in.'],
-            ['arrowRight', 'navy', 'Walk at your usual pace. Turn around when you need to.'],
-            ['info', 'rose', 'Your phone will say “start walking” and “stop” out loud.'],
+            ['walk', 'navy', 'Pick a safe place to walk. Use your cane or walker if you normally do.'],
+            ['pulse', 'navy', 'Phone in a front trouser pocket, screen facing in.'],
+            ['arrowRight', 'navy', 'Walk at your usual pace, turning when you need to. Your phone says when to start and stop.'],
           ]} />
           </div>
           <div className="test-panel">
@@ -289,13 +311,12 @@ export default function CheckIn({ go }) {
       {step === 3 && (
         <section className="test-ed">
           <div className="test-info">
-          <h1>Stand still for 20 seconds</h1>
+          <header className="test-head"><h1>Stand still for 20 seconds</h1><Pose kind="stand" /></header>
           <PreviewNote />
           <Instructions items={[
-            ['shield', 'red', 'Stand right next to a wall, counter, or sturdy chair you can grab.'],
-            ['pulse', 'navy', 'Keep the phone in the same front pocket.'],
-            ['balance', 'navy', 'Put your feet side by side, close together, eyes open. Look straight ahead.'],
-            ['info', 'rose', 'If you feel unsteady at any point, hold on. This test is optional.'],
+            ['shield', 'red', 'Stand right next to a wall, counter, or sturdy chair. If you feel unsteady, hold on.'],
+            ['balance', 'navy', 'Phone in the same pocket. Feet side by side, close together.'],
+            ['info', 'rose', 'Eyes open, look straight ahead. This test is optional.'],
           ]} />
           </div>
           <div className="test-panel">
@@ -336,6 +357,7 @@ export default function CheckIn({ go }) {
         <section className="test-ed done-ed">
           <h1>Saved. Thank you.</h1>
           <p className="lede">{confirmationMessage(comparedCheckins.length, flags.length)}</p>
+          <BodyScene areas={areasFor(comparedCheckins)} />
           {saved.source !== 'sensor' && <p className="fine">Some of this check-in used sample data instead of your phone’s sensors.</p>}
           <div className="actions">
             <button type="button" className="btn primary" onClick={() => go(comparedCheckins.length > 1 ? 'twin' : 'home')}>{comparedCheckins.length > 1 ? 'See my results' : 'Done'} <Icon name="arrowRight" size={18} /></button>

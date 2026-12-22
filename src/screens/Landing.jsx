@@ -1,29 +1,30 @@
 import { useMemo } from 'react';
 import Icon from '../components/Icon.jsx';
-import { BandChart } from '../components/Viz.jsx';
+import BodyScene, { BodyCrop } from '../components/BodyScene.jsx';
+import Pose from '../components/Pose.jsx';
+import { areasFor } from '../lib/bodyAreas.js';
 import FeatureArt from '../components/FeatureArt.jsx';
 import { buildDemoCheckins } from '../core/demo.js';
 import FunctionTwin from '../core/twin.js';
 import { useStore, CLOUD_ENABLED } from '../store.jsx';
 
 const FEATURES = [
-  { art: 'twin', title: 'See what’s changing', text: 'Your walk, balance, tapping, and symptom ratings, combined into one score that starts at 100 at your first check-in. Compared only with you, never with other people.' },
+  { art: 'twin', title: 'See what’s changing', text: 'One score that starts at 100 at your first check-in. You’re compared only with yourself.' },
   { art: 'page', title: 'Share it in one page', text: 'What changed and the questions you want to ask, ready to print or send to your oncologist.' },
-  { art: 'spots', title: 'Add your scans, if you like', text: 'Paste or photograph a radiology report. A size only appears if it’s written in the report, and two doctors’ reads can sit side by side.' },
+  { art: 'spots', title: 'Add your scans, if you like', text: 'Paste or photograph a radiology report to follow each spot. A size only appears if it’s written in the report.' },
 ];
 
 const CLOCK = [
-  { at: '0:00', s: 20, title: 'Three questions', text: 'Numbness, tingling, and pain in your feet and hands, 0 to 10. Any falls.' },
-  { at: '0:20', s: 30, title: 'Walk', text: 'Phone in your pocket. Walk the way you normally do.' },
-  { at: '0:50', s: 20, title: 'Stand still', text: 'A 20-second optional balance test, eyes open.' },
-  { at: '1:10', s: 20, title: 'Tap, each hand', text: 'Two circles, back and forth, 10 seconds a hand.' },
+  { art: <BodyCrop area="feet" rating={6} />, title: 'A few questions', text: 'Numbness and pain, 0 to 10. Any falls.' },
+  { art: <Pose kind="walk" />, title: 'Walk', text: '30 seconds, phone in your pocket.' },
+  { art: <Pose kind="stand" />, title: 'Stand still', text: '20 seconds. Optional.' },
+  { art: <Pose kind="tap" />, title: 'Tap', text: '10 seconds with each hand.' },
 ];
 
 export default function Landing({ go }) {
   const { startDemo } = useStore();
   const demo = useMemo(() => buildDemoCheckins(), []);
   const twin = useMemo(() => FunctionTwin.run(demo), [demo]);
-  const last = twin[twin.length - 1];
   return (
     <>
       <section className="sky-hero" aria-labelledby="sky-h">
@@ -41,15 +42,9 @@ export default function Landing({ go }) {
                 <button type="button" className="btn sky-ghost" onClick={() => { startDemo(); go('home'); }}><Icon name="play" size={16} /> Try the demo patient</button>
               </div>
             </div>
-            <figure className="hero-visual sky-card" style={{ margin: 0 }}>
-              <div className="score-row" style={{ justifyContent: 'space-between' }}>
-                <div>
-                  <div className="fine">Demo patient, cycle 6</div>
-                  <div className="score-row"><span className="score">{Math.round(last.score)}</span><span className="muted">out of 100</span></div>
-                </div>
-              </div>
-              <BandChart steps={twin} selected={twin.length - 1} />
-              <figcaption className="fine">Six cycles of a fictional demo patient. 100 is how they were at their first check-in; lower means more change in walking, balance, and hands.</figcaption>
+            <figure className="land-scene">
+              <BodyScene areas={areasFor(demo)} />
+              <figcaption>Example results from a made-up patient, six cycles in.</figcaption>
             </figure>
           </div>
         </div>
@@ -66,8 +61,8 @@ export default function Landing({ go }) {
           <div className="land-head"><div><h2 id="ls1">A check-in, start to finish</h2></div><p>Under two minutes. Your phone talks you through it. Skip anything that doesn’t feel safe.</p></div>
           <ol className="land-route">
             {CLOCK.map((st) => (
-              <li key={st.title} style={{ flexGrow: st.s }}>
-                <span className="bar" aria-hidden="true" />
+              <li key={st.title}>
+                {st.art}
                 <h3>{st.title}</h3>
                 <p>{st.text}</p>
               </li>
@@ -76,7 +71,7 @@ export default function Landing({ go }) {
         </section>
 
         <section className="land-sec" aria-labelledby="ls2">
-          <div className="land-head"><div><h2 id="ls2">What’s inside</h2></div><p>Everything is measured against your own first check-in, not against other people.</p></div>
+          <div className="land-head"><div><h2 id="ls2">What’s inside</h2></div><p>Everything is measured against your own first check-in.</p></div>
           <div className="land-grid">
             {FEATURES.map((f, i) => (
               <div className="land-cell" key={f.title}>

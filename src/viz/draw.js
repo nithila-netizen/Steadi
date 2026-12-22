@@ -196,7 +196,7 @@ function bandChart(svg, steps, selected, opts = {}) {
     if (sel) el('circle', { cx: x(i), cy: y(s.score), r: 12, fill: c, opacity: 0.16 }, svg);
     el('circle', { cx: x(i), cy: y(s.score), r: sel ? 7 : 5.5, fill: sel ? c : css('--surface'), stroke: c, 'stroke-width': 3 }, svg);
     if (!many || sel || last || i === 0) {
-      txt(svg, x(i), y(s.score) - 16, Math.round(s.score), { 'text-anchor': 'middle', 'font-size': sel ? 19 : 16, 'font-weight': sel ? 700 : 600, fill: sel ? ink : ink2 });
+      txt(svg, x(i), y(s.score) - 16, Math.round(s.score), { 'text-anchor': 'middle', 'font-size': sel ? 19 : 16, 'font-weight': sel ? 700 : 600, fill: sel ? ink : ink2, stroke: css('--surface'), 'stroke-width': 5, 'paint-order': 'stroke' });
     }
     const label = i === 0 && !many ? `Cycle ${s.cycle}` : String(s.cycle);
     if (!many || sel || last || i === 0) txt(svg, x(i), H - 12, label, { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': sel ? 700 : 400, fill: sel ? ink : ink2 });
