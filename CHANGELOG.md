@@ -5,10 +5,15 @@ Add a line here in the same PR as the change.
 
 ## Waiting for review
 
-- **Results page redrawn** (PR 13)
-  - A drawn person stands under your score, with a label pointing to each part of the body that changed. Tap a label to jump to its picture.
-  - Bullet lists are gone. Feet, balance, walking, and hands each get a picture of your first check-in next to now: 0 to 10 bars, how far you swayed, your footprints (with pauses), and your taps.
-  - Bigger changes sit under "Bring these up at your next appointment", the rest under "Smaller changes". Each change appears once instead of twice.
+- **Every main screen redrawn with pictures** (PR 13)
+  - Results: a drawn person stands under your score, with a label pointing to each part of the body that changed. Tap a label to jump to its picture. Feet, balance, walking, and hands each show your first check-in next to now: 0 to 10 bars, how far you swayed, your footprints (with pauses), and your taps. Bigger changes come first, and each change appears once instead of twice.
+  - Share: the care-team page shows the same person and pictures instead of plain text, on screen and in print.
+  - Home: the person greets you with what changed. "I fell", "I nearly fell", and "I dropped something" are picture buttons.
+  - Check-in: one topic at a time (feet, hands, falls, then the last questions). The drawing changes with your rating. The walk and balance tests show what to do, with shorter instructions. Saving shows your results on the person.
+  - Scans: each spot is drawn to scale, first scan against latest.
+  - Infusion dates: days until the next one and a timeline come first; adding a date is below.
+  - Landing page: shows the person and a drawing of each check-in step.
+  - Fixed: on phones, the right tap-test circle stuck out past the edge of its card.
 - **Research-based questions and balance details** (PR 11, check-in shortened in PR 12)
   - The check-in adds two standard questions from the US National Cancer Institute (PRO-CTCAE®): how much numbness or tingling got in the way of daily life (only asked if you have some), and how bad tiredness was. They sit on their own short page after Steadi's 5 questions, so the first page isn't crowded. The check-in is 6 questions with no numbness, 7 with some. Answers show in Results and the care-team report.
   - The balance test now also shows front-to-back sway, side-to-side sway, and how fast you sway. Research on chemo-related walking and balance changes found these parts change, not just the total.

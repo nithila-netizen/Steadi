@@ -1,6 +1,10 @@
 import { describeEvents, eventsSince, eventLabel } from '../core/schedule.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bringUpItems } from '../lib/changes.js';
+import { bodyAreas } from '../lib/bodyAreas.js';
+import AreaCards from '../components/AreaCards.jsx';
+import BodyScene from '../components/BodyScene.jsx';
+import Pose from '../components/Pose.jsx';
 import Icon from '../components/Icon.jsx';
 import FunctionTwin from '../core/twin.js';
 import Trends from '../core/trends.js';
@@ -349,11 +353,13 @@ export default function Report({ go }) {
   }
 
   const items = bringUpItems({ flags, step, prevStep: twin[twin.length - 2] });
+  const areas = checkins.length > 1 ? bodyAreas(flags, personalFirst, personalLast) : [];
 
   return (
     <div className="wrap wide sheet-page">
       <article className="sheet">
         <section className="rp-hero" aria-label="Report summary">
+          <div>
           <h1>For your care team</h1>
           <p className="rp-note no-print">Show this page at your appointment, or copy it into a message to your doctor or nurse.</p>
           <p className="rp-prepared">{user.name}{user.mode === 'demo' ? ' (demo)' : ''}. Cycles {first.cycle} to {last.cycle}, {fmtDate(first.date)} to {fmtDate(last.date)}.</p>
@@ -362,20 +368,17 @@ export default function Report({ go }) {
             {!HOSTED_PREVIEW && <button type="button" className="btn" onClick={() => window.print()}><Icon name="printer" size={16} /> Print</button>}
           </div>
           {copied && <p className="fine" role="status">{copied}</p>}
+          {checkins.length > 1 && <p className="rp-score"><b>{r0(step.score)}</b> overall score out of 100. The first check-in is 100.</p>}
+          </div>
+          {areas.length > 0 && <BodyScene areas={areas} />}
         </section>
 
-        {checkins.length > 1 && <section className="rp-block" aria-labelledby="rp-talk">
-          <h2 id="rp-talk">What to talk about</h2>
-          {items.length
-            ? <ul className="rp-items">{items.map((it) => <li key={it.key}><b>{it.title}</b>{it.points.map((pt) => <span key={pt}>{pt}</span>)}</li>)}</ul>
-            : <p>Nothing changed much since the first check-in.</p>}
-          <p className="rp-score">Overall score: <b>{r0(step.score)} out of 100</b> (100 is the first check-in).</p>
-        </section>}
+        {checkins.length > 1 && <AreaCards areas={areas} wider={items.filter((it) => it.key === 'score')} base={personalFirst} cur={personalLast} title="What to talk about" />}
         {checkins.length === 1 && <p className="rp-block">This is the first check-in. Changes will show here after the next one.</p>}
 
         {logged.length > 0 && <section className="rp-block" aria-labelledby="rp-logged">
           <h2 id="rp-logged">Things you logged</h2>
-          <ul className="rp-items">{logged.map((e) => <li key={e.id}><b>{fmtDate(e.date)}</b><span>{eventLabel(e)}</span></li>)}</ul>
+          <ul className="rp-logs">{logged.map((e) => <li key={e.id}>{['fall', 'near', 'dropped'].includes(e.kind) && <Pose kind={e.kind} />}<span><b>{fmtDate(e.date)}</b>{eventLabel(e)}</span></li>)}</ul>
         </section>}
 
         {questions.length > 0 && <section className="rp-block rp-questions" aria-labelledby="rp-q">

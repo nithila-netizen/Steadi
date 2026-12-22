@@ -10,35 +10,13 @@ import { useStore } from '../store.jsx';
 import { bringUpItems } from '../lib/changes.js';
 import { eventsSince } from '../core/schedule.js';
 import BodyScene from '../components/BodyScene.jsx';
-import { Rating, WalkPicture, SwayPicture, TapPicture } from '../components/ChangePictures.jsx';
+import AreaCards from '../components/AreaCards.jsx';
 import { bodyAreas, startingAreas } from '../lib/bodyAreas.js';
 
 function tapRate(c) {
   const t = c.tapping; if (!t) return null;
   const v = [t.right, t.left].filter((x) => x?.ok).map((x) => x.rate);
   return v.length ? +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2) : null;
-}
-
-function AreaCard({ area, base, cur }) {
-  const was = base.symptoms || {}, now = cur.symptoms || {};
-  // The 0 to 10 picture already leads with the number, so don't print it twice.
-  const rated = /^(Numbness|Pain) /.test(area.headline);
-  return (
-    <section className="area-card" id={`area-${area.id}`} tabIndex={-1} aria-labelledby={`area-${area.id}-h`}>
-      <h3 id={`area-${area.id}-h`}>{area.title}{!rated && <span>{area.headline}</span>}</h3>
-      {area.id === 'feet' && <>
-        <Rating label="Numbness or tingling" first={was.feetNumb || 0} now={now.feetNumb || 0} />
-        <Rating label="Burning or pain" first={was.feetPain || 0} now={now.feetPain || 0} />
-      </>}
-      {area.id === 'walking' && <WalkPicture base={base} cur={cur} />}
-      {area.id === 'balance' && <SwayPicture base={base} cur={cur} />}
-      {area.id === 'hands' && <>
-        <Rating label="Numbness or tingling" first={was.handsNumb || 0} now={now.handsNumb || 0} />
-        <TapPicture base={base} cur={cur} hand={area.hand} />
-      </>}
-      {area.also.length > 0 && <ul className="area-also">{area.also.map((t) => <li key={t}>{t}</li>)}</ul>}
-    </section>
-  );
 }
 
 const METRICS = [
@@ -117,8 +95,6 @@ export default function Twin({ go }) {
   // Things to bring up that aren't about one part of the body: the score itself, and falls logged between check-ins.
   const wider = items.filter((it) => it.key === 'score' || it.key === 'logged');
   const areas = i === 0 ? startingAreas(personalCur) : bodyAreas(flags, personalBase, personalCur);
-  const bringUp = areas.filter((a) => a.level === 'notable');
-  const smaller = areas.filter((a) => a.level === 'watch');
   const showArea = (id) => {
     const card = document.getElementById(`area-${id}`);
     card?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -145,16 +121,7 @@ export default function Twin({ go }) {
       {symptomsOnly && !sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only had your answers. Walking, balance, and hands weren’t measured.</p>}
       {sampleOnlyPhysical && <p className="notice rose" role="note">This check-in only has sample measurements, so only your answers count toward your score.</p>}
 
-      {(bringUp.length > 0 || wider.length > 0) && <section className="tw-areas" aria-labelledby="bring-h">
-        <h2 id="bring-h">Bring these up at your next appointment</h2>
-        {wider.map((it) => <p key={it.key} className={`tw-wider ${it.key}`}><Icon name="alert" size={22} /><span><b>{it.title}</b> {it.points.join('. ')}</span></p>)}
-        <div className="area-grid">{bringUp.map((a) => <AreaCard key={a.id} area={a} base={personalBase} cur={personalCur} />)}</div>
-      </section>}
-      {smaller.length > 0 && <section className="tw-areas" aria-labelledby="small-h">
-        <h2 id="small-h">Smaller changes</h2>
-        <div className="area-grid">{smaller.map((a) => <AreaCard key={a.id} area={a} base={personalBase} cur={personalCur} />)}</div>
-      </section>}
-      {i > 0 && !flags.length && !wider.length && <p className="tw-calm">Nothing changed enough to point out.</p>}
+      {i > 0 && <AreaCards areas={areas} wider={wider} base={personalBase} cur={personalCur} title="Bring these up at your next appointment" />}
       <div className="tw-act">
         <button type="button" className="btn primary" onClick={() => go('report')}><Icon name="report" size={18} /> {items.length ? 'Show this to my care team' : 'Share with my care team'}</button>
         {i > 0 && <p>Fell and got hurt, or suddenly feel much worse? <b>Call your care team today.</b></p>}

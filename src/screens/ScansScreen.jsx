@@ -267,6 +267,17 @@ function Sheet({ open, onClose, children }) {
   return <dialog ref={ref} className="sheet" aria-labelledby="add-title" onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>{open && children}</dialog>;
 }
 
+// Circles drawn to one scale: dashed is the first scan, solid is the latest.
+function SpotSize({ first, now, max }) {
+  const r = (mm) => Math.max(3, (mm / max) * 42);
+  return (
+    <svg className="spot-size" viewBox="0 0 90 90" aria-hidden="true">
+      <circle className="now" cx="45" cy="45" r={r(now)} />
+      {first != null && <circle className="first" cx="45" cy="45" r={r(first)} />}
+    </svg>
+  );
+}
+
 export default function ScansScreen() {
   const { scans } = useStore();
   const groups = useMemo(() => Scans.groupOpinions(scans), [scans]);
@@ -298,9 +309,11 @@ export default function ScansScreen() {
           )}
           {data.tracks.length > 0 && <section className="spot-sum" aria-labelledby="spots-h">
             <h2 id="spots-h">Each spot, first scan to latest</h2>
+            <p className="spot-key"><span className="first">First scan</span><span className="now">Latest scan</span></p>
             <ul>
               {data.tracks.map((t, k) => (
                 <li key={k}>
+                  <SpotSize first={t.changePct == null ? null : t.first} now={t.last} max={Math.max(...data.tracks.flatMap((x) => [x.first || 0, x.last || 0]))} />
                   <span className="name">{t.location[0].toUpperCase() + t.location.slice(1)}</span>
                   <span className="nums">{t.changePct == null ? <>{t.last} mm <small>first seen {fmtDate(data.dates[t.points.findIndex(Boolean)])}</small></> : <>{t.first} → {t.last} mm <small className={t.changePct < 0 ? 'down' : t.changePct > 0 ? 'up' : ''}>{t.changePct < 0 ? `${-t.changePct}% smaller` : t.changePct > 0 ? `${t.changePct}% larger` : 'same size'}</small></>}</span>
                 </li>

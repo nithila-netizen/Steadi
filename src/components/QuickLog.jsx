@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Icon from './Icon.jsx';
+import Pose from './Pose.jsx';
 import { useStore } from '../store.jsx';
 import { EVENT_KINDS, eventLabel, eventsSince } from '../core/schedule.js';
 import { fmtDate, today } from '../lib/format.js';
@@ -31,7 +32,9 @@ export default function QuickLog({ sinceDate }) {
       <h2 id="qlog-h">Did something happen?</h2>
       <p className="muted">Tap to note it. It goes on the page for your care team.</p>
       <div className="qlog-buttons">
-        {QUICK.map((q) => <button key={q.kind} type="button" className="btn" onClick={() => log(q.kind)}>{q.label}</button>)}
+        {QUICK.map((q) => <button key={q.kind} type="button" className="pic-btn" onClick={() => log(q.kind)}><Pose kind={q.kind} />{q.label}</button>)}
+      </div>
+      <div>
         <button type="button" className="btn ghost" aria-expanded={noteOpen} onClick={() => setNoteOpen(!noteOpen)}>Something else…</button>
       </div>
       {noteOpen && (

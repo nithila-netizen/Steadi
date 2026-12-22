@@ -1,3 +1,4 @@
+import Trends from '../core/trends.js';
 import { shortPhrase } from './changes.js';
 
 // Groups what changed by the part of the body a patient would point to, for the Results page.
@@ -104,6 +105,12 @@ export function startingAreas(cur) {
     hands: rating(s.handsNumb, 'Numbness'),
   };
   return ORDER.map((id) => ({ id, title: AREA_TITLES[id], level: 'calm', headline: text[id], also: [], hand: null }));
+}
+
+/** Body areas for a list of check-ins, oldest first: the latest compared with the first. */
+export function areasFor(checkins) {
+  const first = checkins[0], last = checkins[checkins.length - 1];
+  return checkins.length > 1 ? bodyAreas(Trends.compare(first, last), first, last) : startingAreas(last);
 }
 
 /**
